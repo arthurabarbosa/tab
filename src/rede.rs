@@ -19,7 +19,7 @@ pub fn baixar_com(host: &str, caminho: &str, cabecalho: &str) -> Result<Vec<u8>,
     let falha = || (0, "sem resposta da internet".to_string());
     let cab = wide(cabecalho);
     unsafe {
-        let s = H(WinHttpOpen(wide("tab/0.1").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, ptr::null(), ptr::null(), 0));
+        let s = H(WinHttpOpen(wide(concat!("tab/", env!("CARGO_PKG_VERSION"))).as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, ptr::null(), ptr::null(), 0));
         WinHttpSetTimeouts(s.0, 5000, 5000, 5000, 10_000);
         let descompactar = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
         WinHttpSetOption(s.0, WINHTTP_OPTION_DECOMPRESSION, &descompactar as *const _ as _, 4);

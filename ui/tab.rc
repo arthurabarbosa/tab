@@ -1,16 +1,17 @@
+// VERSAO e VERSAO_N são trocados pelo build.rs, com o número do Cargo.toml.
 #include <winver.h>
 1 ICON "tab.ico"
 1 24 "tab.manifest"
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION VERSAO_N
+PRODUCTVERSION VERSAO_N
 BEGIN
   BLOCK "StringFileInfo" BEGIN
     BLOCK "041604B0" BEGIN
       VALUE "FileDescription", "tab"
       VALUE "ProductName", "tab"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "FileVersion", "VERSAO"
+      VALUE "ProductVersion", "VERSAO"
     END
   END
   BLOCK "VarFileInfo" BEGIN
