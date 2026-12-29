@@ -11,6 +11,10 @@
 
 <p align="center"><img src="docs/inicio.png" alt="Tela inicial do tab"></p>
 
+## Aviso
+
+Por transparência: este app foi desenvolvido com grande auxílio de ferramentas de IA, para fins de estudo e uso pessoal. Não há intenção de comercializá-lo.
+
 ## Por que fiz
 
 Vi no Twitter alguns aplicativos de otimização para Windows e CS2 e fiquei interessado, porque jogo regularmente. O problema é que o código era fechado, e eu não queria dar acesso ao meu computador sem saber o que o app fazia por baixo dos panos. Então fiz o meu, com o código aberto.
