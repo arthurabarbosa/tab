@@ -1,0 +1,173 @@
+import { Tema, Curva } from "tema.slint";
+import { Ponte } from "dados.slint";
+import { Botao, Corpo, Nota, Icone, Marca, Entrada, Gaveta } from "pecas.slint";
+import { PaginaInicio } from "inicio.slint";
+import { PaginaPros } from "pros.slint";
+import { PaginaMira } from "mira.slint";
+import { PaginaFaceit } from "faceit.slint";
+import { PaginaOtimizacao, PaginaVideo, PaginaOpcoes } from "paginas.slint";
+export { Tema }
+export * from "dados.slint";
+
+component Aba inherits Rectangle {
+    in property <string> texto;
+    in property <string> icone;
+    in property <int> indice;
+    property <bool> atual: Ponte.pagina == indice;
+    height: 44px; border-radius: 12px;
+    background: !atual && ar.has-hover ? Tema.relevo.with-alpha(0.5) : Tema.relevo.with-alpha(0);
+    animate background { duration: Tema.rapido; }
+    in property <bool> estreita;
+    clip: true;
+    accessible-role: tab; accessible-label: texto; accessible-item-selected: atual;
+    accessible-action-default => { Ponte.pagina = indice; }
+    HorizontalLayout {
+        padding-left: ar.has-hover && !root.atual && !root.estreita ? 15px : 12px; spacing: 13px;
+        animate padding-left { duration: Tema.rapido; easing: Curva.anda; }
+        VerticalLayout { alignment: center; Icone { nome: root.icone; cor: root.atual || ar.has-hover ? Tema.texto : Tema.apoio; } }
+        Text { min-width: 0px; horizontal-stretch: 1; opacity: root.estreita ? 0 : 1; animate opacity, color { duration: Tema.rapido; } text: root.texto; font-size: 14px; font-weight: root.atual ? 700 : 500; vertical-alignment: center; color: root.atual || ar.has-hover ? Tema.texto : Tema.apoio; }
+    }
+    ar := TouchArea {
+        mouse-cursor: pointer; clicked => { Ponte.pagina = root.indice; }
+        changed has-hover => {
+            if (self.has-hover && root.estreita) { Tema.mostrar-dica(root.texto, root.absolute-position.x + root.width + 34px, root.absolute-position.y + 2px); } else { Tema.tirar-dica(root.texto); }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "tab";
+    icon: @image-url("tab.png");
+    preferred-width: 1240px; preferred-height: 800px;
+    min-width: 1040px; min-height: 620px;
+    background: Tema.fundo;
+    default-font-size: 13px;
+    default-font-family: "Onest";
+    in-out property <int> aba-ajustes;
+    in-out property <int> aba-cs2;
+    in-out property <int> aba-faceit;
+    in-out property <int> aba-opcoes;
+
+    init => { Tema.janela = self.width; Tema.altura = self.height; }
+    changed width => { Tema.janela = self.width; }
+    changed height => { Tema.altura = self.height; }
+    forward-focus: teclas;
+    // Como num site: a página de agora some e só então a nova aparece.
+    property <int> pagina-atual: Ponte.pagina;
+    property <int> vista; property <bool> saindo;
+    property <int> antes; property <int> sentido: 1;
+    changed pagina-atual => {
+        Tema.dica = "";
+        root.sentido = Ponte.pagina > root.antes ? 1 : -1;
+        root.antes = Ponte.pagina;
+        if (Tema.anima) { root.saindo = true; } else { root.trocar(); }
+    }
+    Timer { interval: 150ms; running: root.saindo; triggered => { root.saindo = false; root.trocar(); } }
+    function trocar() {
+        root.vista = Ponte.pagina;
+        if (Ponte.pagina == 0 || Ponte.pagina == 1) { Ponte.rever(); }
+        if (Ponte.pagina == 3) { Ponte.pros-abrir(); }
+        if (Ponte.pagina == 4) { Ponte.mv-abrir(); } else { Ponte.mv-fechar(); }
+        if (Ponte.pagina == 5) { Ponte.fc-atualizar(false); } else { Ponte.fc-fechar(); }
+    }
+
+    teclas := FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape && Ponte.fc-aberta) { Ponte.fc-fechar(); return accept; }
+            if (e.modifiers.control && e.text == Key.Tab) { Ponte.pagina = Ponte.pagina == 6 ? 0 : Ponte.pagina + 1; return accept; }
+            if (e.modifiers.control && e.text == Key.Backtab) { Ponte.pagina = Ponte.pagina == 0 ? 6 : Ponte.pagina - 1; return accept; }
+            if (e.modifiers.control && !e.modifiers.alt && e.text >= "1" && e.text <= "7") { Ponte.pagina = e.text.to-float() - 1; return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "k")) { Ponte.pagina = 1; root.aba-ajustes = 1; return accept; }
+            reject
+        }
+        HorizontalLayout {
+            Rectangle {
+                width: Tema.nomes ? 216px : 72px; background: Tema.lateral; clip: true;
+                animate width { duration: Tema.medio; easing: Curva.anda; }
+                // Marca que desliza até a página aberta
+                Rectangle {
+                    x: 14px; width: parent.width - 28px; height: 44px; border-radius: 12px; background: Tema.relevo;
+                    y: Ponte.pagina == 6 ? parent.height - 58px : 78px + Ponte.pagina * 47px;
+                    animate y { duration: Tema.medio; easing: Curva.anda; }
+                }
+                VerticalLayout {
+                    padding: 14px; padding-top: 22px; spacing: 3px;
+                    Rectangle { height: 53px; Marca { x: Tema.nomes ? 10px : 7px; y: 0px; animate x { duration: Tema.medio; easing: Curva.anda; } letreiro: Tema.nomes; } }
+                    Aba { texto: "Início"; icone: "casa"; indice: 0; estreita: !Tema.nomes; }
+                    Aba { texto: "Otimização"; icone: "raio"; indice: 1; estreita: !Tema.nomes; }
+                    Aba { texto: "Vídeo"; icone: "cs2"; indice: 2; estreita: !Tema.nomes; }
+                    Aba { texto: "Pros"; icone: "mira"; indice: 3; estreita: !Tema.nomes; }
+                    Aba { texto: "Mira"; icone: "alvo"; indice: 4; estreita: !Tema.nomes; }
+                    Aba { texto: "FACEIT"; icone: "taca"; indice: 5; estreita: !Tema.nomes; }
+                    if Ponte.pagina != 0: Entrada { salto: 6px; vertical-stretch: 0; height: 54px; VerticalLayout { padding-top: 10px; Botao {
+                        height: 44px; icone: "play"; so-icone: !Tema.nomes; principal: true; ativo: Ponte.tem-cs2 && !Ponte.em-jogo;
+                        texto: Ponte.em-jogo ? "Em jogo" : "Jogar CS2"; clicado => { Ponte.jogar(); }
+                    } } }
+                    Rectangle { vertical-stretch: 1; }
+                    Aba { texto: "Opções"; icone: "roda"; indice: 6; estreita: !Tema.nomes; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Rectangle {
+                    vertical-stretch: 1;
+                    opacity: root.saindo ? 0 : 1; animate opacity { duration: root.saindo ? 140ms : 0ms; easing: Curva.some; }
+                    if root.vista == 0: Entrada { salto: 0px; PaginaInicio { } }
+                    if root.vista == 1: Entrada { salto: root.sentido * 12px; PaginaOtimizacao { aba <=> root.aba-ajustes; } }
+                    if root.vista == 2: Entrada { salto: root.sentido * 12px; PaginaVideo { aba <=> root.aba-cs2; } }
+                    if root.vista == 3: Entrada { salto: root.sentido * 12px; PaginaPros { } }
+                    if root.vista == 4: Entrada { salto: root.sentido * 12px; PaginaMira { } }
+                    if root.vista == 5: Entrada { salto: root.sentido * 12px; PaginaFaceit { aba <=> root.aba-faceit; } }
+                    if root.vista == 6: Entrada { salto: root.sentido * 12px; PaginaOpcoes { aba <=> root.aba-opcoes; } }
+                }
+                Gaveta {
+                    // O texto fica guardado para a faixa não esvaziar enquanto fecha
+                    property <string> agora: Ponte.recado;
+                    property <string> texto; property <bool> ruim;
+                    changed agora => { if (self.agora != "") { self.texto = self.agora; self.ruim = Ponte.recado-ruim; } }
+                    aberta: Ponte.recado != "";
+                    alt: max(48px, rl.preferred-height);
+                    accessible-role: text; accessible-label: Ponte.recado;
+                    Rectangle {
+                        background: Tema.relevo;
+                        rl := HorizontalLayout {
+                            padding-left: Tema.margem; padding-right: Tema.margem - 12px; padding-top: 6px; padding-bottom: 6px; spacing: 12px;
+                            VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 3px; background: ruim ? Tema.contra : Tema.texto; } }
+                            Corpo { text: texto; wrap: word-wrap; horizontal-stretch: 1; }
+                            Botao { texto: "Fechar"; discreto: true; clicado => { Ponte.fechar-recado(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Uma dica só: guarda o último texto e some aos poucos
+    balao := Rectangle {
+        property <string> agora: Tema.dica;
+        property <string> texto; property <length> px; property <length> py;
+        changed agora => { if (self.agora != "") { self.texto = self.agora; self.px = Tema.dica-x; self.py = Tema.dica-y; } }
+        property <bool> aberta: agora != "";
+        x: clamp(px - self.width / 2, 8px, root.width - self.width - 8px);
+        y: (py + self.height + 16px > root.height ? py - self.height - 26px : py + 8px) + (aberta ? 0px : 5px);
+        width: min(280px, medida.preferred-width + 24px); height: td.preferred-height + 18px;
+        opacity: aberta ? 1 : 0; visible: self.opacity > 0;
+        animate opacity { duration: Tema.rapido; easing: Curva.anda; }
+        background: Tema.realce; border-radius: 8px;
+        medida := Text { visible: false; text: balao.texto; font-size: 12px; }
+        td := Text { x: 12px; y: 9px; width: parent.width - 24px; text: balao.texto; font-size: 12px; color: Tema.texto; wrap: word-wrap; }
+    }
+}
+
+export component Bandeja inherits SystemTrayIcon {
+    in property <bool> em-jogo;
+    callback mostrar; callback jogar; callback sair;
+    icon: @image-url("tab.png");
+    tooltip: em-jogo ? "tab · sessão ativa" : "tab";
+    clicked => { mostrar(); }
+    Menu {
+        MenuItem { title: "Abrir o tab"; activated => { root.mostrar(); } }
+        MenuItem { title: "Jogar CS2"; enabled: !root.em-jogo; activated => { root.jogar(); } }
+        MenuSeparator { }
+        MenuItem { title: "Sair"; activated => { root.sair(); } }
+    }
+}

@@ -1,0 +1,156 @@
+import { Tema, Curva } from "tema.slint";
+import { Ponte, ItemPro } from "dados.slint";
+import { Titulo, Corpo, Nota, Botao, Chave, Campo, Painel, Mira, Cabeca, Ajuda, Entrada, Segmento, Icone } from "pecas.slint";
+import { Rolagem } from "paginas.slint";
+
+component Dado inherits HorizontalLayout {
+    in property <string> nome;
+    in property <string> valor;
+    height: 26px; spacing: 16px;
+    Text { text: root.nome; font-size: 13px; color: Tema.apoio; vertical-alignment: center; }
+    Text { text: root.valor; font-size: 14px; font-weight: 600; color: Tema.texto; horizontal-stretch: 1; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+}
+
+component Parte inherits HorizontalLayout {
+    in property <string> nome;
+    in property <string> dica;
+    in property <bool> ligada;
+    in property <string> id;
+    height: 38px; spacing: 14px;
+    HorizontalLayout { horizontal-stretch: 1; alignment: start; spacing: 8px; Text { text: root.nome; font-size: 14px; font-weight: 600; color: root.ligada ? Tema.texto : Tema.apoio; vertical-alignment: center; animate color { duration: Tema.rapido; } } VerticalLayout { alignment: center; Ajuda { texto: root.dica; } } }
+    VerticalLayout { alignment: center; Chave { nome: root.nome; ligada: root.ligada; trocar => { Ponte.parte-pro(root.id); } } }
+}
+
+/// Mira num fundo escuro fixo, para a cor aparecer como é.
+component Alvo inherits Rectangle {
+    in property <ItemPro> p; in property <float> zoom: 2;
+    width: 72px; height: 40px; border-radius: 8px; clip: true; background: #1b1d20;
+    Mira { comprimento: p.comprimento; espessura: p.espessura; vao: p.vao; ponto: p.ponto; cor: p.cor; zoom: root.zoom; }
+}
+
+/// Uma linha da tabela. As colunas do meio têm largura fixa e as duas primeiras dividem o resto.
+component Colunas inherits HorizontalLayout {
+    in property <ItemPro> p; in property <color> fg; in property <color> ap; in property <bool> forte; in property <bool> tem-mira: true;
+    padding-left: 18px; padding-right: 18px; spacing: 14px;
+    VerticalLayout { alignment: center; Alvo { p: root.p; } }
+    Text { text: root.p.nome; font-size: 15px; font-weight: 700; color: root.fg; vertical-alignment: center; horizontal-stretch: 3; min-width: 0px; preferred-width: 130px; overflow: elide; }
+    Text { text: root.p.time; font-size: 14px; color: root.ap; vertical-alignment: center; horizontal-stretch: 2; min-width: 0px; preferred-width: 80px; overflow: elide; }
+    for v in [root.p.dpi, root.p.sens, root.p.edpi]: Text { width: 62px; text: v; font-size: 14px; font-weight: 600; color: root.fg; horizontal-alignment: right; vertical-alignment: center; }
+    Text { width: 104px; text: root.p.tela; font-size: 14px; font-weight: root.forte ? 600 : 400; color: root.ap; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+    Rectangle { width: 6px; }
+    @children
+}
+
+component LinhaPro inherits Rectangle {
+    in property <ItemPro> p; in property <int> i; in property <bool> par; in property <bool> aberta;
+    callback abrir;
+    property <float> g: aberta ? 1 : 0;
+    animate g { duration: Tema.medio; easing: Curva.anda; }
+    height: 52px + (mais.preferred-height) * g; clip: true; border-radius: 14px;
+    background: aberta ? Tema.painel : ta.has-hover ? Tema.relevo.with-alpha(0.7) : par ? Tema.painel : Tema.painel.with-alpha(0.55);
+    animate background { duration: Tema.rapido; easing: Curva.some; }
+    accessible-role: button; accessible-label: p.nome; accessible-action-default => { root.abrir(); }
+    ta := TouchArea { height: 52px; y: 0; mouse-cursor: pointer; clicked => { root.abrir(); } }
+    Colunas {
+        y: 0; height: 52px; p: root.p; fg: Tema.texto; ap: Tema.apoio;
+        VerticalLayout { width: 84px; alignment: center; Botao { height: 34px; min-width: 76px; texto: p.em-uso ? "Em uso" : "Usar"; discreto: p.em-uso; ativo: !Ponte.em-jogo && Ponte.tem-video; clicado => { if (p.em-uso) { Ponte.voltar-minha(); } else { Ponte.escolher-pro(root.i); Ponte.usar-pro(); } } } }
+        VerticalLayout { alignment: center; Icone { nome: root.aberta ? "nao" : "desce"; tamanho: 16px; cor: Tema.apoio; } }
+    }
+    mais := HorizontalLayout {
+        y: 52px; width: 100%; height: self.preferred-height; opacity: root.g;
+        padding: 18px; padding-top: 10px; spacing: 30px;
+        Rectangle {
+            width: 232px; border-radius: 16px; background: #1b1d20; clip: true;
+            if root.g > 0: Mira { comprimento: p.comprimento; espessura: p.espessura; vao: p.vao; ponto: p.ponto; cor: p.cor; zoom: 9; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: start;
+            Dado { nome: "Tela"; valor: p.formato; }
+            Dado { nome: "Luneta"; valor: p.zoom; }
+            Dado { nome: "Limite de FPS"; valor: p.fps; }
+            Dado { nome: "Arma na tela"; valor: p.visao; }
+            HorizontalLayout { padding-top: 6px; Text { text: p.video; font-size: 13px; color: Tema.apoio; wrap: word-wrap; } }
+            HorizontalLayout { padding-top: 8px; alignment: start; fonte := TouchArea { mouse-cursor: pointer; clicked => { Ponte.abrir-link(p.pagina); } Nota { text: "csdb.gg, " + p.revisado; color: fonte.has-hover ? Tema.texto : Tema.apoio; } } }
+            HorizontalLayout {
+                spacing: 8px; padding-top: 12px; alignment: start;
+                Botao { texto: "Ver nos mapas"; clicado => { Ponte.mv-por-fonte(root.i + 1); Ponte.pagina = 4; } }
+                Botao { texto: "Copiar mira"; discreto: true; clicado => { Ponte.copiar(p.codigo); } }
+            }
+        }
+        VerticalLayout {
+            width: 296px; alignment: start;
+            HorizontalLayout { height: 30px; alignment: start; spacing: 9px; Text { text: "O que copiar"; font-size: 15px; font-weight: 700; color: Tema.texto; vertical-alignment: center; } VerticalLayout { alignment: center; Ajuda { texto: "Sua config é guardada antes da primeira troca. Dá para voltar quando quiser."; } } }
+            Parte { id: "mira"; nome: "Mira"; dica: "Convertida para o sistema novo do CS2."; ligada: Ponte.pro-mira; }
+            Parte { id: "visao"; nome: "Posição da arma"; dica: "Campo de visão e deslocamento."; ligada: Ponte.pro-visao; }
+            Parte { id: "sens"; nome: "Sensibilidade"; dica: Ponte.sens-convertida == "" ? "Escreva o seu DPI no alto da lista." : "Fica em " + Ponte.sens-convertida + " no seu DPI."; ligada: Ponte.pro-sens; }
+            Parte { id: "video"; nome: "Qualidade do vídeo"; dica: "Pros jogam em PC topo de linha: pode baixar seu FPS."; ligada: Ponte.pro-video; }
+            Parte { id: "tela"; nome: "Resolução"; dica: p.tela + ", " + p.formato; ligada: Ponte.pro-tela; }
+        }
+    }
+}
+
+export component PaginaPros inherits Rectangle {
+    property <int> aberta: -1;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: Tema.margem; padding-right: Tema.margem; padding-top: 32px; padding-bottom: 18px; spacing: 8px;
+            Cabeca { text: "Pros"; }
+            Rectangle { }
+            if Ponte.pro-em-uso != "": VerticalLayout { alignment: center; Botao { height: 40px; principal: true; texto: "Voltar para a minha"; ativo: !Ponte.em-jogo; clicado => { Ponte.voltar-minha(); } } }
+            VerticalLayout { alignment: center; Campo { width: Tema.janela < 1180px ? 190px : 250px; dica: "Buscar jogador ou time"; valor <=> Ponte.pros-busca; editado(t) => { root.aberta = -1; Ponte.pros-filtrar(); } } }
+            VerticalLayout { alignment: center; Segmento { itens: ["Todos", "Parecidos com a sua"]; atual: Ponte.pros-modo; escolher(i) => { root.aberta = -1; Ponte.pros-modo = i; Ponte.pros-filtrar(); } } }
+        }
+        HorizontalLayout {
+            padding-left: Tema.margem; padding-right: Tema.margem; padding-bottom: 14px; spacing: 12px; alignment: start;
+            Text { text: "DPI do seu mouse"; font-size: 14px; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+            Campo { width: 110px; dica: "Ex.: 1600"; valor <=> Ponte.meu-dpi; editado(t) => { Ponte.por-dpi(t); } }
+            Nota { text: Ponte.meu-dpi == "" ? "O Windows e o CS2 não informam. Veja no programa do mouse e escreva aqui." : "Usado no seu eDPI e para converter a sensibilidade."; font-size: 13px; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            height: 26px; padding-left: Tema.margem + 18px; padding-right: Tema.margem + 18px; spacing: 14px;
+            Nota { width: 72px; text: "Mira"; font-size: 13px; }
+            Nota { text: "Jogador"; font-size: 13px; horizontal-stretch: 3; min-width: 0px; preferred-width: 130px; }
+            Nota { text: "Time"; font-size: 13px; horizontal-stretch: 2; min-width: 0px; preferred-width: 80px; }
+            for h in ["DPI", "Sens", "eDPI"]: Nota { width: 62px; text: h; font-size: 13px; horizontal-alignment: right; }
+            Nota { width: 104px; text: "Tela"; font-size: 13px; horizontal-alignment: right; }
+            Rectangle { width: 6px; }
+            Rectangle { width: 114px; }
+        }
+        Rolagem {
+            topo: 4px; vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 4px;
+                if Ponte.minha-mira.codigo != "": Entrada { Rectangle {
+                    height: 58px; border-radius: 14px; background: Tema.texto;
+                    Rectangle { x: 90px + Tema.raio; width: 0px; }
+                    Colunas {
+                        property <ItemPro> eu: { nome: "A sua", time: Ponte.pro-em-uso != "" ? "com a config do " + Ponte.pro-em-uso : "", dpi: Ponte.minha-mira.dpi, sens: Ponte.minha-mira.sens, edpi: Ponte.minha-mira.edpi, tela: Ponte.minha-mira.tela, comprimento: Ponte.minha-mira.comprimento, espessura: Ponte.minha-mira.espessura, vao: Ponte.minha-mira.vao, ponto: Ponte.minha-mira.ponto, cor: Ponte.minha-mira.cor };
+                        p: self.eu; fg: Tema.fundo; ap: Tema.fundo; forte: true;
+                        VerticalLayout {
+                            width: 114px; alignment: center; Rectangle {
+                            height: 34px; border-radius: 10px; background: Tema.fundo.with-alpha(tm.has-hover ? 0.18 : 0.1); animate background { duration: Tema.rapido; }
+                            tm := TouchArea { mouse-cursor: pointer; clicked => { Ponte.mv-por-fonte(0); Ponte.pagina = 4; } }
+                            Text { text: "Ver nos mapas"; font-size: 13px; font-weight: 600; color: Tema.fundo; }
+                        } }
+                    }
+                } }
+                for q[k] in Ponte.pros-lista: Entrada { ordem: k + 1; salto: 8px; LinhaPro { i: q; p: Ponte.pros[q]; par: mod(k, 2) == 0; aberta: root.aberta == q; abrir => { root.aberta = root.aberta == q ? -1 : q; Ponte.escolher-pro(q); } } }
+                if Ponte.pros-lista.length == 0: Nota { text: "Ninguém com esse nome."; font-size: 14px; }
+                HorizontalLayout {
+                    padding-top: 20px; spacing: 30px;
+                    VerticalLayout {
+                        horizontal-stretch: 1; spacing: 10px;
+                        Text { text: "Colar um código de mira"; font-size: 15px; font-weight: 700; color: Tema.texto; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Campo { horizontal-stretch: 1; dica: "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"; valor <=> Ponte.codigo-colado; editado(t) => { Ponte.por-codigo(t); } }
+                            if Ponte.colada.codigo != "": Alvo { p: Ponte.colada; }
+                            Botao { texto: "Usar"; principal: Ponte.colada.codigo != ""; ativo: Ponte.colada.codigo != "" && !Ponte.em-jogo; clicado => { Ponte.usar-codigo(); } }
+                        }
+                        if Ponte.colada-erro != "": Nota { text: Ponte.colada-erro; color: Tema.contra; }
+                    }
+                }
+            }
+        }
+    }
+}

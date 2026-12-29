@@ -1,0 +1,553 @@
+import { Tema, Curva } from "tema.slint";
+import { Ponte } from "dados.slint";
+
+export component Titulo inherits Text {
+    font-size: 17px; font-weight: 700; color: Tema.texto;
+    accessible-role: text;
+}
+export component Corpo inherits Text { color: Tema.texto; font-size: 13px; vertical-alignment: center; }
+export component Nota inherits Text { color: Tema.apoio; font-size: 12px; vertical-alignment: center; }
+
+/// Aparece deslizando de leve. `ordem` escalona vários lado a lado.
+export component Entrada inherits Rectangle {
+    in property <int> ordem;
+    in property <length> salto: 12px;
+    in property <length> desvio;       // o mesmo, na horizontal
+    property <bool> foi: !Tema.anima;
+    property <float> g: foi ? 1 : 0;
+    property <float> ini;
+    animate g { duration: Tema.medio * 1.5; delay: min(root.ordem, 12) * Tema.passo; easing: Curva.chega; }
+    // A transparência tem o próprio ritmo: assenta junto com o movimento, sem estalar no começo
+    property <float> t: foi ? 1 : 0;
+    animate t { duration: Tema.medio * 1.1; delay: min(root.ordem, 12) * Tema.passo; easing: Curva.some; }
+    // Ler o valor parado antes de soltar: o Slint só anima o que já foi calculado uma vez.
+    init => { root.ini = root.g + root.t; root.foi = true; }
+    min-width: dentro.min-width; preferred-width: dentro.preferred-width;
+    min-height: dentro.min-height; preferred-height: dentro.preferred-height;
+    opacity: root.t;
+    dentro := VerticalLayout {
+        x: (1 - root.g) * root.desvio; y: (1 - root.g) * root.salto;
+        width: root.width; height: root.height;
+        @children
+    }
+}
+
+/// Número que corre até o valor. O texto em volta ("%", "º") e as casas continuam iguais.
+export component Conta inherits Text {
+    in property <string> valor;
+    property <bool> foi: !Tema.anima;
+    property <float> alvo: Ponte.numero(valor);
+    property <float> n: foi ? alvo : 0;
+    property <float> ini;
+    animate n { duration: Tema.lento; easing: Curva.chega; }
+    init => { root.ini = root.n; root.foi = true; }
+    text: n == alvo ? valor : Ponte.como(valor, n);
+    accessible-label: valor;
+}
+
+/// Faixa que abre empurrando o que está perto e fecha do mesmo jeito.
+export component Gaveta inherits Rectangle {
+    in property <bool> aberta;
+    in property <length> alt: 60px;
+    height: aberta ? alt : 0px; vertical-stretch: 0; clip: true;
+    visible: self.height > 0px;
+    animate height { duration: Tema.medio; easing: Curva.anda; }
+    Rectangle {
+        y: 0; height: root.alt;
+        opacity: root.aberta ? 1 : 0;
+        animate opacity { duration: Tema.medio; easing: Curva.anda; }
+        @children
+    }
+}
+
+/// "?" discreto: a explicação só aparece para quem quer ler.
+export component Ajuda inherits Rectangle {
+    in property <string> texto;
+    width: 15px; height: 15px; border-radius: 7.5px; border-width: 1px;
+    border-color: aj.has-hover ? Tema.apoio : Tema.realce;
+    background: aj.has-hover ? Tema.relevo : Tema.relevo.with-alpha(0);
+    animate border-color, background { duration: Tema.rapido; }
+    accessible-role: text; accessible-label: root.texto;
+    Text { text: "?"; font-size: 10px; font-weight: 700; color: aj.has-hover ? Tema.texto : Tema.fraco; animate color { duration: Tema.rapido; } }
+    aj := TouchArea {
+        x: -5px; y: -5px; width: 25px; height: 25px;
+        changed has-hover => {
+            if (self.has-hover) { Tema.mostrar-dica(root.texto, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height); }
+            else { Tema.tirar-dica(root.texto); }
+        }
+    }
+}
+
+/// As linhas do placar formando um "t", com o letreiro ao lado.
+export component Marca inherits HorizontalLayout {
+    in property <float> escala: 1;
+    in property <bool> letreiro: true;
+    spacing: 9px * escala; alignment: start;
+    VerticalLayout { alignment: center; Rectangle {
+        width: 30px * escala; height: 34px * escala;
+        Path { width: 100%; height: 100%; viewbox-x: 9; viewbox-y: 4; viewbox-width: 49; viewbox-height: 56; fill: Tema.texto; commands: "M 27 4 L 42 4 L 39 16 L 24 16 Z M 20 36 L 35 36 L 33.5 42 L 18.5 42 Z M 17.5 46 L 47.5 46 L 44 60 L 26 60 Q 14 60 17.5 46 Z"; }
+        Path { width: 100%; height: 100%; viewbox-x: 9; viewbox-y: 4; viewbox-width: 49; viewbox-height: 56; fill: Tema.contra; commands: "M 12 20 L 58 20 L 55 32 L 9 32 Z"; }
+    } }
+    if letreiro: VerticalLayout { alignment: center; Image { source: @image-url("letreiro.png"); height: 22px * escala; width: 46px * escala; colorize: Tema.texto; image-rendering: smooth; } }
+}
+
+/// Traço de 20x20, os mesmos ícones do design.
+export component Icone inherits Rectangle {
+    in property <string> nome;
+    in property <color> cor: Tema.texto;
+    in property <length> tamanho: 19px;
+    width: tamanho; height: tamanho;
+    Path {
+        width: root.tamanho; height: root.tamanho; viewbox-width: 20; viewbox-height: 20;
+        stroke: root.cor; stroke-width: 1.6px; fill: transparent;
+        animate stroke { duration: Tema.rapido; }
+        commands: root.nome == "casa" ? "M 3 9.5 L 10 3.5 L 17 9.5 V 16.5 H 12.5 V 12.5 H 7.5 V 16.5 H 3 Z"
+            : root.nome == "ajuste" ? "M 3 6 H 11 M 15 6 H 17 M 3 14 H 5 M 9 14 H 17 M 13 4 V 8 M 7 12 V 16"
+            : root.nome == "jogo" ? "M 6 6 H 14 A 4 4 0 0 1 17.8 11.2 L 16.9 13.8 A 1.8 1.8 0 0 1 13.7 14.3 L 12.5 13 H 7.5 L 6.3 14.3 A 1.8 1.8 0 0 1 3.1 13.8 L 2.2 11.2 A 4 4 0 0 1 6 6 Z M 6.5 8 V 11 M 5 9.5 H 8"
+            : root.nome == "cs2" ? "M 3 4 H 17 V 13 H 3 Z M 7 16.5 H 13 M 10 13 V 16.5"
+            : root.nome == "mira" ? "M 10 2 V 7 M 10 13 V 18 M 2 10 H 7 M 13 10 H 18"
+            : root.nome == "alvo" ? "M 10 17 A 7 7 0 1 0 10 3 A 7 7 0 0 0 10 17 Z M 10 1.5 V 6.5 M 10 13.5 V 18.5 M 1.5 10 H 6.5 M 13.5 10 H 18.5"
+            : root.nome == "raio" ? "M 11 2.5 L 4.5 11 H 10 L 9 17.5 L 15.5 9 H 10 Z"
+            : root.nome == "estrela" ? "M 10 1.8 L 12.5 7.2 L 18.4 7.9 L 14 11.9 L 15.2 17.7 L 10 14.8 L 4.8 17.7 L 6 11.9 L 1.6 7.9 L 7.5 7.2 Z"
+            : root.nome == "ok" ? "M 4.5 10.5 L 8.5 14.5 L 15.5 6"
+            : root.nome == "nao" ? "M 5 10 H 15"
+            : root.nome == "baixa" ? "M 10 3 V 12 M 6 8.5 L 10 12.5 L 14 8.5 M 4 16.5 H 16"
+            : root.nome == "taca" ? "M 6 3 H 14 V 7 A 4 4 0 0 1 6 7 Z M 6 4 H 3 V 5 A 3 3 0 0 0 6 8 M 14 4 H 17 V 5 A 3 3 0 0 1 14 8 M 10 11 V 15 M 7 16.5 H 13"
+            : root.nome == "grafico" ? "M 3 15 L 7 10 L 10 13 L 14 6 L 17 10"
+            : root.nome == "nota" ? "M 4 4 H 16 V 16 H 4 Z M 7 8 H 13 M 7 11 H 13"
+            : root.nome == "lupa" ? "M 9 14.5 A 5.5 5.5 0 1 0 9 3.5 A 5.5 5.5 0 0 0 9 14.5 Z M 13 13 L 17 17"
+            : root.nome == "gira" ? "M 16 10 A 6 6 0 1 1 14 5.6 M 14.5 2.5 V 6 H 11"
+            : root.nome == "desce" ? "M 5 8 L 10 13 L 15 8"
+            : root.nome == "vai" ? "M 7.5 4 L 13.5 10 L 7.5 16"
+            : root.nome == "volta" ? "M 12.5 4 L 6.5 10 L 12.5 16"
+            : root.nome == "play" ? "M 6 4 L 16 10 L 6 16 Z"
+            : "M 10 12.5 A 2.5 2.5 0 1 0 10 7.5 A 2.5 2.5 0 0 0 10 12.5 Z M 10 3 V 5 M 10 15 V 17 M 3 10 H 5 M 15 10 H 17 M 5 5 L 6.5 6.5 M 13.5 13.5 L 15 15 M 15 5 L 13.5 6.5 M 6.5 13.5 L 5 15";
+    }
+}
+
+/// A mira do CS2 em pixels do jogo, ampliada. Mesma conta de `visor::formas`: o vão é a
+/// abertura inteira entre braços opostos.
+export component Mira inherits Rectangle {
+    in property <int> comprimento; in property <int> espessura; in property <int> vao;
+    in property <bool> ponto; in property <color> cor;
+    in property <float> zoom: 4;
+    property <int> v: vao + (mod(abs(vao - espessura), 2) == 1 ? 1 : 0);
+    property <length> u: zoom * 1px;
+    // Primeiro pixel do braço e da abertura, a partir do centro
+    property <length> b0: -floor(espessura / 2) * u; property <length> v0: -floor(v / 2) * u;
+    property <length> l: comprimento * u; property <length> e: espessura * u; property <length> a: v * u;
+    // O centro visual fica no meio da mira, para ela não parecer torta na miniatura
+    property <length> cx: self.width / 2 - v0 - a / 2; property <length> cy: self.height / 2 - v0 - a / 2;
+    min-width: 2 * l + a; min-height: 2 * l + a;
+    Rectangle { x: cx + b0; y: cy + v0 - l; width: e; height: l; background: root.cor; }
+    Rectangle { x: cx + b0; y: cy + v0 + a; width: e; height: l; background: root.cor; }
+    Rectangle { x: cx + v0 - l; y: cy + b0; width: l; height: e; background: root.cor; }
+    Rectangle { x: cx + v0 + a; y: cy + b0; width: l; height: e; background: root.cor; }
+    if ponto: Rectangle { x: cx + b0; y: cy + b0; width: e; height: e; background: root.cor; }
+}
+
+/// Número grande com nome e variação.
+export component Numero inherits VerticalLayout {
+    in property <string> nome;
+    in property <string> valor;
+    in property <string> delta;
+    in property <bool> boa: true;
+    in property <length> corpo: 34px;
+    alignment: start; spacing: 2px; horizontal-stretch: 1;
+    HorizontalLayout {
+        alignment: start; spacing: 8px;
+        Conta { valor: root.valor; font-size: root.corpo; font-weight: 800; letter-spacing: -1px; color: Tema.texto; }
+        Text { text: root.delta; font-size: 14px; font-weight: 700; color: root.boa ? Tema.apoio : Tema.contra; vertical-alignment: center; }
+    }
+    Nota { text: root.nome; }
+}
+
+export component Cabeca inherits Text {
+    font-size: 30px; font-weight: 800; letter-spacing: -1px; color: Tema.texto; vertical-alignment: center;
+}
+
+/// Contorno visível só quando o foco vem do teclado.
+component Foco inherits Rectangle {
+    in property <bool> ativo;
+    in property <length> curva: Tema.raio + 3px;
+    if ativo: Rectangle {
+        x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px;
+        border-radius: root.curva; border-width: 2px; border-color: Tema.apoio;
+    }
+}
+
+export component Botao inherits Rectangle {
+    in property <string> texto;
+    in property <bool> principal;
+    in property <bool> discreto;
+    in property <bool> ativo: true;
+    callback clicado;
+    in property <string> icone;
+    in property <bool> so-icone;
+    height: 40px;
+    min-width: so-icone ? 40px : rotulo.preferred-width + (icone != "" ? 28px : 0px) + 36px;
+    horizontal-stretch: 0; vertical-stretch: 0;
+    border-radius: Tema.raio;
+    opacity: !ativo ? 0.45 : area.pressed ? 0.72 : 1;
+    background: principal ? (area.has-hover ? Tema.favor.with-alpha(0.85) : Tema.favor)
+        : area.pressed ? Tema.linha : area.has-hover && ativo ? Tema.realce : discreto ? Tema.relevo.with-alpha(0) : Tema.relevo;
+    animate background, opacity { duration: Tema.rapido; easing: Curva.some; }
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-action-default => { if (ativo) { clicado(); } }
+    Foco { ativo: fs.has-focus; }
+    if root.icone != "": Icone { nome: root.icone; x: root.so-icone ? (root.width - self.width) / 2 : (root.width - rotulo.preferred-width - 28px) / 2; y: (root.height - self.height) / 2; cor: principal ? Tema.sobre-favor : Tema.texto; }
+    rotulo := Text {
+        visible: !root.so-icone;
+        x: root.icone != "" ? (root.width - self.preferred-width - 28px) / 2 + 28px : (root.width - self.preferred-width) / 2;
+        width: self.preferred-width;
+        text: root.texto; font-size: root.height > 52px ? 17px : root.height > 42px ? 14px : 13px; font-weight: root.height > 48px ? 700 : 600;
+        color: principal ? Tema.sobre-favor : discreto ? Tema.apoio : Tema.texto;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    fs := FocusScope {
+        enabled: root.ativo;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicado(); return accept; }
+            reject
+        }
+        area := TouchArea { enabled: root.ativo; mouse-cursor: pointer; clicked => { root.clicado(); } }
+    }
+}
+
+export component Chave inherits Rectangle {
+    in property <bool> ligada;
+    in property <bool> ativo: true;
+    in property <string> nome;
+    callback trocar;
+    width: 40px; height: 24px;
+    border-radius: 12px;
+    opacity: ativo ? 1 : 0.35;
+    background: ligada ? Tema.favor : tq.has-hover ? Tema.realce.brighter(25%) : Tema.realce;
+    animate background { duration: Tema.medio * 0.75; }
+    animate opacity { duration: Tema.rapido; }
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: ligada;
+    accessible-label: nome;
+    accessible-action-default => { if (ativo) { trocar(); } }
+    Foco { ativo: fs.has-focus; curva: 15px; }
+    Rectangle {
+        // Estica enquanto o botão está apertado e atravessa sem pular
+        width: tq.pressed ? 22px : 18px; height: 18px; border-radius: 9px; y: 3px;
+        x: root.ligada ? 37px - self.width : 3px;
+        background: root.ligada ? Tema.sobre-favor : Tema.apoio;
+        animate x { duration: Tema.medio * 0.75; easing: Curva.anda; }
+        animate width { duration: Tema.rapido; easing: Curva.anda; }
+        animate background { duration: Tema.medio * 0.75; }
+    }
+    fs := FocusScope {
+        enabled: root.ativo;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.trocar(); return accept; }
+            reject
+        }
+        tq := TouchArea { enabled: root.ativo; mouse-cursor: pointer; clicked => { root.trocar(); } }
+    }
+}
+
+/// Uma escolha entre poucas, todas visíveis.
+export component Segmento inherits Rectangle {
+    in property <[string]> itens;
+    in property <int> atual;
+    in property <length> largura-min: 0px;
+    in property <bool> ativo: true;
+    callback escolher(int);
+    height: 40px;
+    horizontal-stretch: 0; vertical-stretch: 0;
+    border-radius: Tema.raio;
+    background: Tema.relevo;
+    opacity: ativo ? 1 : 0.45;
+    // A marca desliza até o item escolhido.
+    property <length> px: 3px; property <length> pl;
+    Rectangle {
+        x: root.px; y: 3px; width: root.pl; height: root.height - 6px; border-radius: Tema.raio - 3px; background: Tema.texto;
+        animate x, width { duration: Tema.medio; easing: Curva.anda; }
+    }
+    HorizontalLayout {
+        padding: 3px;
+        for t[i] in root.itens: cel := Rectangle {
+            property <bool> meu: i == root.atual;
+            min-width: max(root.largura-min, r.preferred-width + 28px);
+            border-radius: Tema.raio - 3px;
+            background: !meu && ar.has-hover ? Tema.realce : Tema.realce.with-alpha(0);
+            animate background { duration: Tema.rapido; }
+            function marcar() { if (self.meu) { root.px = self.x; root.pl = self.width; } }
+            init => { self.marcar(); }
+            changed meu => { self.marcar(); }
+            changed x => { self.marcar(); }
+            changed width => { self.marcar(); }
+            accessible-role: button;
+            accessible-label: t;
+            accessible-checkable: true;
+            accessible-checked: meu;
+            accessible-action-default => { root.escolher(i); }
+            Foco { ativo: f.has-focus; }
+            r := Text {
+                text: t; font-size: 13px; font-weight: 600;
+                color: cel.meu ? Tema.fundo : ar.has-hover ? Tema.texto : Tema.apoio;
+                animate color { duration: Tema.medio * 0.75; }
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            f := FocusScope {
+                enabled: root.ativo;
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if (e.text == " " || e.text == "\n") { root.escolher(i); return accept; }
+                    reject
+                }
+                ar := TouchArea { enabled: root.ativo; mouse-cursor: pointer; clicked => { root.escolher(i); } }
+            }
+        }
+    }
+}
+
+export component Seletor inherits Rectangle {
+    in property <[string]> itens;
+    in property <int> atual;
+    callback escolher(int);
+    in property <bool> denso;
+    /// Só o texto e a seta, sem caixa
+    in property <bool> limpo;
+    height: denso || limpo ? 32px : 36px;
+    min-width: limpo ? escolhido.preferred-width + 41px : denso ? 112px : 170px;
+    horizontal-stretch: limpo ? 0 : 1;
+    vertical-stretch: 0;
+    border-radius: Tema.raio;
+    background: ar.has-hover ? (limpo ? Tema.relevo : Tema.realce) : limpo ? Tema.relevo.with-alpha(0) : Tema.relevo;
+    animate background { duration: Tema.rapido; }
+    accessible-role: combobox;
+    accessible-value: root.atual >= 0 && root.atual < root.itens.length ? root.itens[root.atual] : "";
+    accessible-action-default => { lista.show(); }
+    Foco { ativo: fs.has-focus; }
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 10px; spacing: 8px;
+        escolhido := Corpo {
+            horizontal-stretch: 1; overflow: elide; color: root.limpo && !ar.has-hover ? Tema.apoio : Tema.texto; animate color { duration: Tema.rapido; }
+            text: root.atual >= 0 && root.atual < root.itens.length ? root.itens[root.atual] : "Personalizado";
+        }
+        VerticalLayout { alignment: center; Path {
+            width: 9px; height: 5px; stroke: Tema.apoio; stroke-width: 1.5px; fill: transparent;
+            viewbox-width: 9; viewbox-height: 5; commands: "M 0.5 0.5 L 4.5 4.5 L 8.5 0.5";
+        } }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { lista.show(); return accept; }
+            if (e.text == Key.DownArrow && root.atual < root.itens.length - 1) { root.escolher(root.atual + 1); return accept; }
+            if (e.text == Key.UpArrow && root.atual > 0) { root.escolher(root.atual - 1); return accept; }
+            reject
+        }
+        ar := TouchArea { mouse-cursor: pointer; clicked => { lista.show(); } }
+    }
+    lista := PopupWindow {
+        x: root.limpo ? root.width - self.width : 0px; y: root.height + 4px; width: root.limpo ? 176px : root.width;
+        height: root.itens.length * 30px + 8px;
+        Entrada { salto: -6px; Rectangle {
+            background: Tema.painel; border-radius: Tema.raio; border-width: 1px; border-color: Tema.realce;
+            VerticalLayout {
+                padding: 4px;
+                for t[i] in root.itens: Rectangle {
+                    height: 30px; border-radius: Tema.raio - 2px;
+                    background: a2.has-hover ? Tema.relevo : Tema.relevo.with-alpha(0);
+                    animate background { duration: Tema.rapido; }
+                    HorizontalLayout { padding-left: 10px; Corpo { text: t; font-weight: i == root.atual ? 700 : 400; overflow: elide; } }
+                    a2 := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+                }
+            }
+        } }
+    }
+}
+
+export component Campo inherits Rectangle {
+    in-out property <string> valor <=> t.text;
+    in property <string> dica;
+    in property <bool> varias;
+    in property <bool> segredo;
+    in property <length> recuo: 12px;
+    /// Já nasce pronto para digitar
+    in property <bool> foco;
+    callback editado(string);
+    callback aceito(string);
+    callback saiu;
+    height: varias ? 110px : 40px;
+    vertical-stretch: 0;
+    border-radius: Tema.raio;
+    background: ac.has-hover && !t.has-focus ? Tema.realce : Tema.relevo;
+    border-width: 1px;
+    border-color: t.has-focus ? Tema.apoio : Tema.apoio.with-alpha(0);
+    animate background, border-color { duration: Tema.rapido; }
+    clip: true;
+    ac := TouchArea { mouse-cursor: text; clicked => { t.focus(); } }
+    if t.text == "": Text {
+        x: root.recuo; y: root.varias ? 8px : (parent.height - self.height) / 2;
+        text: root.dica; color: Tema.fraco; font-size: 13px;
+    }
+    t := TextInput {
+        x: root.recuo; y: root.varias ? 8px : 0px;
+        width: parent.width - root.recuo - 12px; height: root.varias ? parent.height - 16px : parent.height;
+        single-line: !root.varias;
+        input-type: root.segredo ? password : text;
+        wrap: root.varias ? word-wrap : no-wrap;
+        vertical-alignment: root.varias ? top : center;
+        color: Tema.texto; font-size: 13px;
+        selection-background-color: Tema.favor; selection-foreground-color: Tema.sobre-favor;
+        accessible-label: root.dica;
+        init => { if (root.foco) { self.focus(); } }
+        changed has-focus => { if (!self.has-focus) { root.saiu(); } }
+        edited => { root.editado(self.text); }
+        accepted => { root.aceito(self.text); }
+    }
+}
+
+export component Painel inherits Rectangle {
+    background: Tema.painel;
+    border-radius: 20px;
+}
+
+export component Divisa inherits Rectangle { height: 1px; background: Tema.linha; vertical-stretch: 0; }
+
+/// Marca pequena de texto: "admin", "reinicia".
+export component Selo inherits Rectangle {
+    in property <string> texto;
+    in property <color> cor: Tema.apoio;
+    height: 18px; min-width: s.preferred-width + 12px;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    border-width: 1px; border-color: cor.with-alpha(0.4);
+    s := Text { text: root.texto; color: root.cor; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+/// Peso no FPS em três traços, como o sinal de uma antena.
+export component Peso inherits Rectangle {
+    in property <int> valor;      // 0..3
+    in property <color> cor: Tema.texto;
+    width: 16px;
+    for i in 3: Rectangle {
+        x: i * 6px; width: 4px; height: 5px + i * 3px;
+        y: root.height / 2 + 5.5px - self.height;
+        border-radius: 1px; background: i < root.valor ? root.cor : Tema.realce;
+        animate background { duration: Tema.medio; }
+    }
+}
+
+/// Linha de configuração: texto à esquerda, controle à direita.
+export component Ajeite inherits HorizontalLayout {
+    in property <string> nome;
+    in property <string> dica;
+    /// Aviso que precisa ficar à vista, em vez de atrás do "?"
+    in property <bool> fixa;
+    padding-top: Tema.compacto ? 7px : 11px; padding-bottom: self.padding-top;
+    spacing: 20px;
+    VerticalLayout {
+        horizontal-stretch: 1; alignment: center; spacing: 2px;
+        HorizontalLayout {
+            alignment: start; spacing: 8px;
+            Corpo { text: root.nome; font-weight: 600; }
+            if root.dica != "" && !root.fixa: VerticalLayout { alignment: center; Ajuda { texto: root.dica; } }
+        }
+        if root.dica != "" && root.fixa: Nota { text: root.dica; wrap: word-wrap; }
+    }
+    VerticalLayout { alignment: center; horizontal-stretch: 0; @children }
+}
+
+/// Barrinha como a do menu do jogo: nome, valor que aceita digitação e trilho.
+export component Barrinha inherits Rectangle {
+    in property <string> nome;
+    in property <string> dica;
+    in property <string> texto;
+    in property <float> v; in property <float> min; in property <float> max: 1; in property <float> passo: 1;
+    in property <color> cor: Tema.destaque;
+    callback mudar(float);
+    property <float> parte: max > min ? ((v - min) / (max - min)).clamp(0, 1) : 0;
+    property <bool> viva: ar.has-hover || ar.pressed || fs.has-focus;
+    function por(x: length) { root.mudar((round((root.min + (x / trilho.width).clamp(0, 1) * (root.max - root.min)) / root.passo) * root.passo).clamp(root.min, root.max)); }
+    height: 46px; vertical-stretch: 0;
+    accessible-role: slider; accessible-label: nome; accessible-value: texto;
+    accessible-action-increment => { root.mudar((root.v + root.passo).clamp(root.min, root.max)); }
+    accessible-action-decrement => { root.mudar((root.v - root.passo).clamp(root.min, root.max)); }
+    HorizontalLayout {
+        height: 24px; y: 0; spacing: 7px;
+        Text { text: root.nome; font-size: 13px; color: root.viva ? Tema.texto : Tema.apoio; vertical-alignment: center; overflow: elide; animate color { duration: Tema.rapido; } }
+        if root.dica != "": VerticalLayout { alignment: center; Ajuda { texto: root.dica; } }
+        Rectangle { horizontal-stretch: 1; }
+        Rectangle {
+            width: 50px; border-radius: 6px;
+            background: t.has-focus ? Tema.realce : tq.has-hover ? Tema.relevo : Tema.relevo.with-alpha(0);
+            animate background { duration: Tema.rapido; }
+            tq := TouchArea { mouse-cursor: text; clicked => { t.focus(); t.select-all(); } }
+            t := TextInput {
+                x: 4px; width: parent.width - 10px; height: 100%; single-line: true; input-type: decimal;
+                horizontal-alignment: right; vertical-alignment: center; font-size: 13px; font-weight: 700; color: Tema.texto;
+                selection-background-color: Tema.texto; selection-foreground-color: Tema.fundo;
+                accessible-label: root.nome;
+                property <string> fora: root.texto;
+                init => { self.text = root.texto; }
+                changed fora => { if (!self.has-focus) { self.text = root.texto; } }
+                accepted => { root.mudar(Ponte.ler-numero(self.text)); self.clear-focus(); }
+                changed has-focus => { if (!self.has-focus) { root.mudar(Ponte.ler-numero(self.text)); self.text = root.texto; } }
+            }
+        }
+    }
+    trilho := Rectangle {
+        x: 8px; width: parent.width - 16px; y: 32px; height: 4px; border-radius: 2px; background: Tema.realce;
+        Rectangle { x: 0; width: parent.width * root.parte; border-radius: 2px; background: root.cor; animate width { duration: ar.pressed ? 0ms : Tema.rapido; easing: Curva.chega; } }
+    }
+    Rectangle {
+        property <length> d: ar.pressed ? 18px : root.viva ? 16px : 14px;
+        x: trilho.x + trilho.width * root.parte - self.width / 2; y: 34px - self.height / 2;
+        width: d; height: d; border-radius: d / 2; background: Tema.texto;
+        border-width: fs.has-focus ? 3px : 0px; border-color: Tema.apoio;
+        animate d { duration: Tema.rapido; easing: Curva.chega; }
+        animate x { duration: ar.pressed ? 0ms : Tema.rapido; easing: Curva.chega; }
+    }
+    fs := FocusScope {
+        x: trilho.x; width: trilho.width; y: 24px; height: 22px;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.mudar((root.v + root.passo).clamp(root.min, root.max)); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.mudar((root.v - root.passo).clamp(root.min, root.max)); return accept; }
+            reject
+        }
+        ar := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.por(self.mouse-x); } }
+            moved => { if (self.pressed) { root.por(self.mouse-x); } }
+        }
+    }
+}
+
+/// Bolinhas de cor. A escolhida ganha um anel.
+export component Paleta inherits VerticalLayout {
+    in property <string> nome;
+    in property <string> dica;
+    in property <[color]> cores;
+    in property <int> atual;
+    callback escolher(int);
+    spacing: 8px; padding-top: 4px; padding-bottom: 8px;
+    HorizontalLayout { height: 20px; alignment: start; spacing: 7px; Text { text: root.nome; font-size: 13px; color: Tema.apoio; vertical-alignment: center; } if root.dica != "": VerticalLayout { alignment: center; Ajuda { texto: root.dica; } } }
+    HorizontalLayout {
+        alignment: start; spacing: root.cores.length > 10 ? 3px : 7px;
+        for c[i] in root.cores: Rectangle {
+            width: root.cores.length > 10 ? 21px : 26px; height: self.width;
+            property <bool> meu: i == root.atual;
+            accessible-role: button; accessible-label: root.nome + " " + (i + 1); accessible-checkable: true; accessible-checked: meu;
+            accessible-action-default => { root.escolher(i); }
+            Rectangle { width: 100%; height: 100%; border-radius: self.width / 2; border-width: 2px; border-color: meu ? Tema.texto : Tema.texto.with-alpha(0); animate border-color { duration: Tema.rapido; } }
+            Rectangle {
+                property <length> d: parent.width - (meu ? 8px : at.has-hover ? 3px : 5px);
+                width: d; height: d; border-radius: d / 2; background: c; border-width: 1px; border-color: Tema.apoio.with-alpha(0.5);
+                animate d { duration: Tema.rapido; easing: Curva.chega; }
+            }
+            at := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+        }
+    }
+}

@@ -1,0 +1,263 @@
+export struct Checagem { nome: string, texto: string, acao: string, alvo: string, contra: bool }
+export struct ItemAjuste {
+    id: string, grupo: string, nome: string, resumo: string, detalhe: string, situacao: string,
+    prova: string, medido: bool, impacto: int, admin: bool, reinicio: bool, ligado: bool, querido: bool, disponivel: bool,
+}
+export struct ItemHist { id: int, nome: string, quando: string, texto: string, desfeito: bool, pode: bool }
+/// Um perfil de otimização.
+export struct ItemPerfil { nome: string, frase: string, n: string, muda: [string], fica: [string], em-uso: bool, faltam: int, reinicia: bool }
+export struct ItemOpcao { nome: string, dica: string, custo: int, escolhas: [string], atual: int, mudou: bool, pres: [string], custos: [string] }
+export struct ItemLinha { texto: string, veredito: int, nota: string }
+export struct ItemMapa { nome: string, centro: image, contraste: float }
+/// Um controle do editor: 0 barra, 1 chave, 2 lista, 3 paleta.
+export struct ItemControle { id: string, tipo: int, nome: string, dica: string, v: float, min: float, max: float, passo: float, texto: string, itens: [string], cores: [color] }
+
+export struct ItemPro {
+    nome: string, time: string, revisado: string, pagina: string, dpi: string, edpi: string, sens: string, zoom: string,
+    tela: string, formato: string, fps: string, video: string, visao: string, codigo: string,
+    comprimento: int, espessura: int, vao: int, ponto: bool, cor: color, em-uso: bool,
+}
+export struct ItemLeitura { boa: bool, titulo: string, texto: string }
+export struct ItemStat { nome: string, n: string, vitorias: string, parte: float, kd: string, adr: string, rating: string, nota: string, ruim: bool }
+export struct ItemMetrica { nome: string, valor: string, sufixo: string, ult: string, sobe: bool, boa: bool, barras: [float], alvo: int, media-x: float, dez-x: float }
+export struct ItemForma { venceu: bool, titulo: string, id: string }
+export struct ItemPonto { id: string, titulo: string, prova: string, dica: string, meta: string, certeza: string, treinando: bool }
+export struct ItemContra { nome: string, eu: string, sala: string, parte-eu: float, parte-sala: float, ruim: bool, igual: bool }
+export struct ItemBarra { valor: string, altura: float, venceu: bool, titulo: string, id: string }
+export struct ItemRecorde { nome: string, valor: string, sub: string, id: string }
+export struct ItemJogo { mapa: string, sigla: string, tom: int, placar: string, venceu: bool, rating: string, kd: string, numeros: string, adr: string, hs: string, quando: string, posicao: string, fps: string, id: string }
+/// Treino em andamento.
+export struct ItemFoco { titulo: string, nota: string, antes: string, agora: string, alvo: string, parte: float, melhorou: bool, chegou: bool }
+// Uma partida aberta
+export struct ItemFato { nome: string, valor: string }
+export struct ItemPartida { id: string, mapa: string, quando: string, meus: string, deles: string, venceu: bool, rating: string, resumo: string, link: string, tem-antes: bool, tem-depois: bool, fatos: [ItemFato], extras: [ItemFato] }
+export struct ItemMedida { nome: string, valor: string, media: string, sala: string, valor-x: float, media-x: float, sala-x: float, tom: int }
+/// Foto, selo e assinatura de um jogador. plano: 1 Plus, 2 Premium.
+export struct ItemQuem { foto: image, grande: image, tem-foto: bool, inicial: string, verificado: bool, plano: int, mvp: bool }
+/// Card de um profissional: abre as partidas dele na FACEIT
+export struct ItemConta { i: int, nome: string, time: string, foto: image, tem-foto: bool }
+export struct ItemMvp { tem: bool, nick: string, eu: bool, quem: ItemQuem, rating: string, kd: string, kda: string, adr: string, hs: string }
+export struct ItemJogador { quem: ItemQuem, nick: string, eu: bool, mata: string, morre: string, assiste: string, adr: string, hs: string, kd: string, mvp: string, rating: string, tom: int }
+export struct ItemTimeJogo { nome: string, placar: string, venceu: bool, jogadores: [ItemJogador] }
+
+/// Raio-x da partida: ponta do hexágono e onde vai o nome, em volta de zero.
+export struct ItemEixo { nome: string, valor: string, normal: string, x: float, y: float, lx: float, ly: float, ruim: bool, sem: bool }
+export struct ItemNaSala { quem: ItemQuem, nick: string, rating: string, parte: float, eu: bool, meu: bool }
+
+/// Tudo que passa entre a tela e o motor.
+export global Ponte {
+    in-out property <int> pagina;
+    in property <string> recado;
+    in property <bool> recado-ruim;
+    in property <bool> ocupado;
+    /// Nome do anticheat aberto, ou vazio.
+    in property <string> anticheat;
+    callback fechar-recado;
+    callback abrir-link(string);
+
+    // jogo
+    in property <bool> tem-cs2;
+    in property <bool> em-jogo;
+    in property <string> jogo-tempo;
+    callback jogar;
+
+    // placar
+    in property <[Checagem]> favor;
+    in property <[Checagem]> contra;
+    in property <[Checagem]> avisos;
+    in property <string> cpu; in property <string> gpu; in property <string> ram;
+    in property <float> cpu-v; in property <float> gpu-v; in property <float> ram-v;
+    in property <[string]> maquina;
+    callback resolver(string);
+    callback rever;
+
+    // início
+    in property <image> in-capa; in property <image> in-mira;
+    callback pedir-capa(int, float, float);       // 0 início, 1 partida, 2 mira do início; pixels da tela
+    in property <string> in-ultima; in property <string> in-ultima-id;
+    in property <string> in-rating; in property <float> in-ponta; in property <float> in-media; in property <int> in-versao;
+    pure callback in-linha(int, float, float, int) -> string;
+    in property <string> pc-texto; in property <bool> pc-bom;
+
+    // otimização
+    in property <[ItemPerfil]> perfis; in property <int> perfil-uso: -1;
+    in property <int> ot-ver: 3;
+    in property <bool> tem-volta;
+    callback por-perfil(int); callback ver-perfil(int);
+
+    // prévia da mira
+    in property <[string]> mv-fontes; in property <int> mv-fonte;
+    in property <[string]> mv-telas; in property <int> mv-tela;
+    in-out property <int> mv-modo;                // 0 tela inteira, 1 tamanho real, 2 quatro vezes
+    in property <bool> mv-esticado: true; in property <bool> mv-4por3;
+    in property <float> mv-monitor-l: 1920; in property <float> mv-dpi: 1;
+    in property <image> mv-quadro; in property <image> mv-antes; in property <int> mv-troca;
+    in property <image> mv-lupa;
+    in property <[ItemMapa]> mv-mapas; in property <int> mv-mapa;
+    in property <int> mv-area; in property <int> mv-areas;
+    in property <bool> mv-inimigo: true; in property <bool> mv-arma: true; in property <bool> mv-hud: true;
+    in property <string> mv-estado; in property <string> mv-codigo;
+    callback mv-abrir; callback mv-fechar;
+    callback mv-ver(float, float, float);         // largura e altura em pixels da tela, e o zoom
+    callback mv-pequenas(float, float, float, float);
+    callback mv-mostrar(string);
+    callback mv-por-fonte(int); callback mv-por-tela(int); callback mv-por-esticado(bool); callback mv-por-mapa(int);
+    callback mv-outra-area;
+    // editor
+    in property <bool> mv-mudou;
+    in property <[ItemControle]> mv-c-mira; in property <[ItemControle]> mv-c-hud; in property <[ItemControle]> mv-c-arma;
+    callback mv-mudar(string, float); callback mv-desfazer; callback mv-salvar; callback mv-comandos;
+    pure callback ler-numero(string) -> float;
+
+    // ajustes
+    in property <[ItemAjuste]> ajustes;
+    in property <int> pendentes;
+    in property <string> pendentes-texto;
+    in property <[ItemHist]> historico;
+    in property <bool> tem-perfil;
+    in-out property <string> busca;
+    callback buscar(string);
+    callback querer(string);
+    callback usar-perfil(int);
+    callback salvar-perfil;
+    callback descartar;
+    callback aplicar;
+    callback desfazer(int);
+    callback desfazer-tudo;
+
+    // durante o jogo
+    in property <bool> medir; in property <bool> esconder; in property <bool> economia;
+    callback por-opcao(string);
+
+    // cs2
+    in property <bool> tem-video;
+    in property <[ItemOpcao]> video;
+    in property <[string]> predefs;
+    in property <int> predef: -1;
+    in property <string> predef-resumo;
+    in property <bool> video-mudou;
+    callback por-video(int, int);
+    callback por-predef(int);
+    callback salvar-video;
+    callback desfazer-video;
+    in property <[ItemLinha]> steam-linhas;
+    in property <bool> steam-ruim;
+    in property <string> steam-limpa;
+    callback copiar(string);
+    in-out property <string> args;
+    in property <[ItemLinha]> args-linhas;
+    callback por-args(string);
+    in property <bool> usar-cfg; in property <bool> telemetria;
+    in-out property <string> fps-max;
+    in-out property <string> cfg-extra;
+    in property <[string]> fps-sugestoes;
+    callback por-fps(string);
+    callback por-extra(string);
+    callback salvar-cfg;
+    in property <string> cache;
+    callback limpar-cache;
+
+    // pros
+    in property <[ItemPro]> pros;
+    in property <[int]> pros-lista; in-out property <string> pros-busca; in-out property <int> pros-modo;
+    callback pros-filtrar;
+    in-out property <int> pro;
+    in property <ItemPro> minha-mira;
+    in property <string> pro-em-uso;
+    in property <string> minha-data;
+    in property <bool> pro-mira; in property <bool> pro-sens; in property <bool> pro-visao; in property <bool> pro-video; in property <bool> pro-tela;
+    in-out property <string> meu-dpi;
+    in property <string> sens-convertida;
+    in-out property <string> codigo-colado;
+    in property <ItemPro> colada;
+    in property <string> colada-erro;
+    callback escolher-pro(int);
+    callback parte-pro(string);
+    callback por-dpi(string); callback pros-abrir;
+    callback usar-pro;
+    callback voltar-minha;
+    callback por-codigo(string);
+    callback usar-codigo;
+
+    // faceit
+    in property <int> fc-estado;       // 0 sem chave, 1 buscando, 2 pronto
+    in property <string> fc-erro;
+    in-out property <string> fc-chave;
+    in-out property <string> fc-nick-pedido;
+    in property <string> fc-nick; in property <string> fc-nivel; in property <string> fc-elo;
+    in property <string> fc-falta; in property <float> fc-parte;
+    in property <image> fc-foto; in property <bool> fc-tem-foto; in property <string> fc-inicial;
+    in property <string> fc-lido; in property <string> fc-sub; in property <string> fc-total; in property <string> fc-quantas;
+    // recorte
+    in property <[string]> fc-modos; in property <int> fc-modo;
+    in property <[string]> fc-nomes-mapas; in property <int> fc-mapa;
+    in property <[string]> fc-tempos; in property <int> fc-tempo;
+    in property <bool> fc-vazio;
+    callback fc-filtrar(int, int);                // qual lista, qual item
+    // destaque
+    in property <string> fc-rating; in property <float> fc-rating-parte;
+    in property <string> fc-faixa; in property <string> fc-rating-dez;
+    in property <string> fc-vitorias;
+    in property <[string]> fc-modelos: ["FACEIT", "HLTV 3.0"]; in property <int> fc-modelo; in property <string> fc-modelo-dica;
+    callback fc-por-modelo(int);
+    in property <[ItemForma]> fc-forma;
+    // cards
+    in property <[ItemMetrica]> fc-cards;
+    in property <[ItemMetrica]> fc-aim;
+    // rating por partida
+    in property <[ItemBarra]> fc-barras; in property <int> fc-versao;
+    in property <float> fc-ref-y: -1; in property <string> fc-ref;
+    in property <[string]> fc-medidas; in property <int> fc-medida;
+    pure callback fc-linha(int, float, float, int) -> string;   // 0 partidas, 1 área, 2 média móvel
+    // melhorar
+    in property <int> fc-escopo;                  // 0 últimas 10, 1 tudo
+    in property <[ItemPonto]> fc-pontos;
+    in property <[ItemPonto]> fc-primeiro;        // para a página inicial
+    in property <[ItemLeitura]> fc-fortes;
+    in property <[ItemLeitura]> fc-pesam;
+    in property <ItemFoco> fc-foco;
+    callback fc-treinar(string);
+    // partida aberta
+    in property <bool> fc-aberta; in property <ItemPartida> fc-jogo;
+    in property <[ItemLeitura]> fc-jogo-bem; in property <[ItemLeitura]> fc-jogo-melhor;
+    in property <[ItemMedida]> fc-jogo-medidas; in property <[ItemTimeJogo]> fc-jogo-times;
+    in property <bool> fc-jogo-buscando; in property <string> fc-jogo-erro;
+    in property <[ItemEixo]> fc-raio; in property <int> fc-raio-versao;
+    pure callback fc-raio-forma(float, int) -> string; pure callback fc-grade(float) -> string;
+    in property <[ItemNaSala]> fc-jogo-sala;
+    in property <ItemMvp> fc-mvp;
+    in property <image> fc-capa; in-out property <string> fc-capa-de;
+    in property <int> fc-demo;                    // 1 a caminho, 2 na pasta do CS2
+    callback fc-baixar-demo;
+    // contas dos profissionais
+    in property <[ItemConta]> fc-contas; in-out property <string> fc-contas-busca;
+    callback fc-contas-abrir; callback fc-contas-filtrar; callback fc-pro-site(int);
+    callback fc-abrir(string); callback fc-fechar; callback fc-vizinha(int);
+    in property <string> fc-mapas-leitura;
+    // comparar
+    in property <int> fc-comparar-modo;           // 0 sala, 1 vitórias e derrotas, 2 jogador
+    in property <[ItemContra]> fc-comparar;
+    in property <string> fc-comparar-nota;
+    in-out property <string> fc-busca;
+    in property <string> fc-rival; in property <string> fc-rival-erro; in property <bool> fc-rival-buscando;
+    callback fc-procurar(string);
+    callback fc-por-comparar(int);
+    in property <[ItemRecorde]> fc-recordes;
+    in property <[ItemStat]> fc-mapas; in property <[ItemStat]> fc-ordem; in property <[ItemStat]> fc-depois; in property <[ItemStat]> fc-horas; in property <[ItemStat]> fc-semana; in property <[ItemStat]> fc-placar;
+    in property <[ItemJogo]> fc-jogos;
+    callback fc-por-escopo(int);
+    callback fc-por-medida(int);
+    callback fc-conectar;
+    callback fc-atualizar(bool);
+    callback fc-esquecer;
+
+    // Para os números que correm: o primeiro número do texto, e o texto com outro número no lugar.
+    pure callback numero(string) -> float;
+    pure callback como(string, float) -> string;
+
+    // app
+    in property <bool> bandeja; in property <bool> internet; in property <bool> inicio;
+    in property <string> versao;
+    callback por-tema(int); callback por-movimento(int); callback por-lateral(bool);
+    callback abrir-dados;
+}

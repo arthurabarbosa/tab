@@ -1,0 +1,545 @@
+import { ScrollView } from "std-widgets.slint";
+import { Tema, Curva } from "tema.slint";
+import { Ponte, Checagem, ItemAjuste, ItemLinha, ItemPerfil, ItemOpcao } from "dados.slint";
+import { Titulo, Corpo, Nota, Botao, Chave, Segmento, Seletor, Campo, Painel, Divisa, Selo, Peso, Ajeite, Cabeca, Ajuda, Entrada, Gaveta, Conta, Icone } from "pecas.slint";
+
+export component Rolagem inherits ScrollView {
+    in property <length> topo: 32px;
+    in property <length> lado: Tema.margem;
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, corpo.preferred-height);
+    corpo := VerticalLayout {
+        width: root.visible-width;
+        padding-left: root.lado; padding-right: root.lado; padding-top: root.topo; padding-bottom: 28px;
+        alignment: start;
+        @children
+    }
+}
+
+// -------------------------------------------------------------- otimização
+
+/// Uma linha de "mexe em" ou "não mexe em".
+component Item inherits HorizontalLayout {
+    in property <string> texto; in property <bool> sim; in property <color> cor;
+    spacing: 10px;
+    VerticalLayout { padding-top: 1px; alignment: start; Icone { nome: root.sim ? "ok" : "nao"; cor: root.cor; tamanho: 18px; } }
+    Text { text: root.texto; font-size: 14px; color: root.cor; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+}
+
+/// Um perfil inteiro numa coluna. O que está em uso fica claro.
+component Coluna inherits Rectangle {
+    in property <ItemPerfil> p; in property <int> i;
+    property <color> fg: p.em-uso ? Tema.fundo : Tema.texto;
+    property <color> ap: p.em-uso ? Tema.fundo.with-alpha(0.72) : Tema.apoio;
+    border-radius: 22px; background: p.em-uso ? Tema.texto : Tema.painel;
+    animate background { duration: Tema.medio; easing: Curva.some; }
+    in property <length> piso;
+    min-height: max(piso, c.preferred-height);
+    c := VerticalLayout {
+        padding: 28px; padding-bottom: 26px; spacing: 22px;
+        VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                height: 32px;
+                Text { text: p.nome; font-size: 24px; font-weight: 800; letter-spacing: -0.7px; color: root.fg; vertical-alignment: center; horizontal-stretch: 1; }
+                if p.em-uso: VerticalLayout { alignment: center; Rectangle { width: 64px; height: 26px; border-radius: 8px; background: Tema.fundo; Text { text: "Em uso"; font-size: 12px; font-weight: 700; color: Tema.texto; } } }
+            }
+            Text { text: p.frase; height: 40px; font-size: 14px; color: root.ap; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            alignment: start; spacing: 8px;
+            Conta { valor: p.n; font-family: "Onesn"; font-size: 54px; font-weight: 800; letter-spacing: -2.4px; color: root.fg; }
+            VerticalLayout { alignment: end; padding-bottom: 11px; Text { text: Tema.util < 900px ? "mudanças" : "mudanças no Windows"; font-size: 14px; color: root.ap; } }
+        }
+        VerticalLayout { spacing: 10px; Text { text: "Mexe em"; font-size: 14px; font-weight: 700; color: root.fg; } for t in p.muda: Item { texto: t; sim: true; cor: root.fg; } }
+        VerticalLayout { spacing: 10px; Text { text: "Não mexe em"; font-size: 14px; font-weight: 700; color: root.fg; } for t in p.fica: Item { texto: t; cor: root.ap; } }
+        Rectangle { vertical-stretch: 1; min-height: 4px; }
+        VerticalLayout {
+            spacing: 8px;
+            if p.em-uso: Rectangle {
+                height: 48px; border-radius: 12px; background: Tema.fundo.with-alpha(tv.has-hover ? 0.18 : 0.1); animate background { duration: Tema.rapido; }
+                accessible-role: button; accessible-label: "Ver as mudanças do " + p.nome; accessible-action-default => { Ponte.ver-perfil(root.i); }
+                tv := TouchArea { mouse-cursor: pointer; clicked => { Ponte.ver-perfil(root.i); root.ver(); } }
+                Text { text: "Ver as " + p.n + " mudanças"; font-size: 14px; font-weight: 700; color: root.fg; }
+            }
+            if !p.em-uso: Botao { height: 48px; ativo: !Ponte.ocupado; texto: Ponte.ocupado ? "Aplicando…" : "Usar " + p.nome; clicado => { Ponte.por-perfil(root.i); } }
+            tq := TouchArea {
+                height: 20px; enabled: !p.em-uso; mouse-cursor: p.em-uso ? default : pointer; clicked => { Ponte.ver-perfil(root.i); root.ver(); }
+                Text { text: p.em-uso ? "" : (p.faltam == 1 ? "Troca 1 coisa" : "Troca " + p.faltam + " coisas") + (p.reinicia ? " e pede para reiniciar" : ""); font-size: 13px; color: tq.has-hover ? root.fg : root.ap; animate color { duration: Tema.rapido; } }
+            }
+        }
+    }
+    callback ver;
+}
+
+component LinhaAjuste inherits Rectangle {
+    in property <ItemAjuste> a;
+    property <bool> aberto;
+    property <bool> mudou: a.ligado != a.querido;
+    height: fixo.preferred-height + (aberto ? extra.preferred-height : 0px); clip: true;
+    animate height { duration: Tema.medio; easing: Curva.anda; }
+    background: ar.has-hover || aberto ? Tema.relevo.with-alpha(0.45) : Tema.relevo.with-alpha(0);
+    animate background { duration: Tema.rapido; }
+    ar := TouchArea { mouse-cursor: pointer; clicked => { root.aberto = !root.aberto; } }
+    fixo := VerticalLayout {
+        y: 0; width: 100%; height: self.preferred-height;
+        padding-left: 20px; padding-right: 20px;
+        HorizontalLayout {
+            height: Tema.compacto ? 40px : 48px; spacing: 14px;
+            VerticalLayout { alignment: center; Chave {
+                ligada: a.querido; ativo: a.disponivel; nome: a.nome;
+                trocar => { Ponte.querer(a.id); }
+            } }
+            VerticalLayout {
+                horizontal-stretch: 1; alignment: center; spacing: 1px;
+                HorizontalLayout {
+                    alignment: start; spacing: 8px;
+                    Corpo { text: a.nome; font-weight: 600; }
+                    if root.mudou: Nota { text: a.querido ? "vai ligar" : "vai desligar"; color: Tema.favor; font-weight: 600; }
+                }
+                if !a.disponivel: Nota { text: a.situacao; overflow: elide; }
+            }
+            if a.medido: VerticalLayout { alignment: center; Selo { texto: "medido no CS2"; cor: Tema.texto; } }
+            if a.reinicio: VerticalLayout { alignment: center; Selo { texto: "reinicia"; } }
+            Peso {
+                valor: a.impacto; cor: Tema.texto;
+                property <string> dica: a.impacto == 3 ? "Ganho alto" : a.impacto == 2 ? "Ganho médio" : a.impacto == 1 ? "Ganho baixo" : "Ganho varia";
+                TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(parent.dica, self.absolute-position.x + 8px, self.absolute-position.y + 38px); } else { Tema.tirar-dica(parent.dica); } } }
+            }
+        }
+    }
+    extra := VerticalLayout {
+        y: fixo.preferred-height; width: 100%; height: self.preferred-height;
+        opacity: root.aberto ? 1 : 0; animate opacity { duration: Tema.medio; easing: Curva.anda; }
+        padding-left: 70px; padding-bottom: 16px; padding-right: 92px; spacing: 6px;
+        Corpo { text: a.detalhe; wrap: word-wrap; }
+        Corpo { text: a.prova; wrap: word-wrap; color: a.medido ? Tema.texto : Tema.apoio; }
+        Nota { text: a.admin ? a.situacao + " · pede administrador" : a.situacao; }
+    }
+}
+
+/// Um ponto do PC que o tab não muda sozinho.
+component Fora inherits HorizontalLayout {
+    in property <Checagem> c;
+    padding-top: 13px; padding-bottom: 13px; spacing: 20px;
+    VerticalLayout {
+        horizontal-stretch: 1; alignment: center; spacing: 2px;
+        Text { text: c.nome; font-size: 15px; font-weight: 600; color: Tema.texto; }
+        Text { text: c.texto; font-size: 13px; color: Tema.apoio; wrap: word-wrap; }
+    }
+    if c.acao != "": VerticalLayout { alignment: center; Botao { texto: c.acao; clicado => { Ponte.resolver(c.alvo); } } }
+}
+
+export component PaginaOtimizacao inherits Rectangle {
+    /// 0 perfis, 1 personalizado, 2 histórico
+    in-out property <int> aba;
+    property <int> aba-agora: aba; property <int> antes; property <length> vem;
+    changed aba-agora => { root.vem = root.aba > root.antes ? 20px : -20px; root.antes = root.aba; }
+    init => { root.antes = root.aba; }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: Tema.margem; padding-right: Tema.margem; padding-top: 32px; padding-bottom: 22px; spacing: 10px;
+            VerticalLayout {
+                alignment: center; spacing: 1px;
+                Cabeca { text: root.aba == 2 ? "Histórico" : "Otimização"; }
+                if root.aba == 0: Text { text: "Escolha até onde o tab pode ir. Tudo volta com um clique."; font-size: 14px; color: Tema.apoio; }
+            }
+            Rectangle { }
+            if root.aba == 0: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { alignment: center; Botao { height: 44px; icone: "roda"; texto: "Personalizar"; clicado => { Ponte.ver-perfil(3); root.aba = 1; } } }
+                VerticalLayout { alignment: center; Botao { height: 44px; discreto: true; texto: "Histórico"; clicado => { root.aba = 2; } } }
+            }
+            if root.aba == 1: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { alignment: center; Segmento { itens: ["Essencial", "Equilibrado", "Desempenho", "Tudo"]; atual: Ponte.ot-ver; escolher(i) => { Ponte.ver-perfil(i); } } }
+                VerticalLayout { alignment: center; Campo { width: Tema.janela < 1180px ? 130px : 180px; dica: "Buscar"; valor <=> Ponte.busca; editado(t) => { Ponte.buscar(t); } } }
+            }
+            if root.aba == 2 && Ponte.tem-volta: VerticalLayout { alignment: center; Botao { height: 44px; texto: Ponte.ocupado ? "Desfazendo…" : "Desfazer tudo"; ativo: !Ponte.ocupado; clicado => { Ponte.desfazer-tudo(); } } }
+            if root.aba != 0: VerticalLayout { alignment: center; Botao { height: 44px; discreto: true; icone: "volta"; texto: "Perfis"; clicado => { root.aba = 0; } } }
+        }
+        if root.aba == 0: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            VerticalLayout {
+                spacing: 34px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    for p[i] in Ponte.perfis: Entrada { ordem: i; horizontal-stretch: 1; min-width: 0px; preferred-width: 300px; Coluna { p: p; i: i; piso: min(Tema.altura - 160px, 680px); ver => { root.aba = 1; } } }
+                }
+                if Ponte.contra.length + Ponte.avisos.length > 0: Entrada { ordem: 4; VerticalLayout {
+                    Titulo { text: "O que só você pode mudar"; }
+                    Rectangle { height: 8px; }
+                    for c[i] in Ponte.contra: VerticalLayout { if i > 0: Divisa { } Fora { c: c; } }
+                    for c[i] in Ponte.avisos: VerticalLayout { if i + Ponte.contra.length > 0: Divisa { } Fora { c: c; } }
+                } }
+            }
+        } }
+        if root.aba == 1: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            if Ponte.ajustes.length == 0: Nota { text: "Nenhum ajuste com esse nome."; font-size: 13px; }
+            for a[i] in Ponte.ajustes: Entrada { ordem: i; VerticalLayout {
+                if a.grupo != "": VerticalLayout {
+                    padding-top: i == 0 ? 0px : 26px; padding-bottom: 10px;
+                    Titulo { text: a.grupo; }
+                }
+                if a.grupo == "": Divisa { }
+                Painel {
+                    // Cada grupo é um cartão só: arredonda a primeira e a última linha
+                    property <bool> fim: i == Ponte.ajustes.length - 1 || Ponte.ajustes[i + 1].grupo != "";
+                    border-radius: 0px; clip: true;
+                    border-top-left-radius: a.grupo != "" ? 18px : 0px; border-top-right-radius: self.border-top-left-radius;
+                    border-bottom-left-radius: fim ? 18px : 0px; border-bottom-right-radius: self.border-bottom-left-radius;
+                    height: l.height; l := LinhaAjuste { a: a; width: parent.width; }
+                }
+            } }
+            HorizontalLayout {
+                padding-top: 22px; spacing: 8px; alignment: start;
+                if Ponte.tem-perfil: Botao { texto: "Usar a minha seleção"; clicado => { Ponte.usar-perfil(3); } }
+                Botao { texto: "Guardar esta seleção"; discreto: true; clicado => { Ponte.salvar-perfil(); } }
+                Botao { texto: "O que abre com o Windows"; discreto: true; clicado => { Ponte.resolver("ms-settings:startupapps"); } }
+            }
+        } }
+        if root.aba == 2: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            if Ponte.historico.length == 0: Nota { text: "Nada mudou ainda."; font-size: 13px; wrap: word-wrap; }
+            if Ponte.historico.length > 0: Painel {
+                VerticalLayout {
+                    padding: 20px; padding-top: 8px; padding-bottom: 8px;
+                    for h[i] in Ponte.historico: Entrada { ordem: i; VerticalLayout {
+                        if i > 0: Divisa { }
+                        HorizontalLayout {
+                            height: Tema.linha-alt; spacing: 16px;
+                            VerticalLayout {
+                                alignment: center; spacing: 1px; horizontal-stretch: 1;
+                                Corpo { text: h.nome; font-size: 14px; font-weight: 600; color: h.desfeito ? Tema.apoio : Tema.texto; }
+                                Nota { text: h.texto; overflow: elide; }
+                            }
+                            Nota { text: h.quando; }
+                            HorizontalLayout {
+                                width: 96px; alignment: end;
+                                if h.pode: VerticalLayout { alignment: center; Botao { texto: "Desfazer"; clicado => { Ponte.desfazer(h.id); } } }
+                                if h.desfeito: Nota { text: "desfeito"; }
+                            }
+                        }
+                    } }
+                }
+            }
+        } }
+        Gaveta {
+            aberta: root.aba == 1 && Ponte.pendentes > 0; alt: 68px;
+            Rectangle { background: Tema.painel; }
+            Divisa { y: 0; }
+            HorizontalLayout {
+                padding-left: Tema.margem; padding-right: Tema.margem; padding-top: 14px; padding-bottom: 14px; spacing: 10px;
+                Corpo { text: Ponte.pendentes > 0 ? Ponte.pendentes-texto : ""; font-size: 14px; horizontal-stretch: 1; }
+                Botao { texto: "Descartar"; discreto: true; ativo: !Ponte.ocupado; clicado => { Ponte.descartar(); } }
+                Botao { texto: Ponte.ocupado ? "Aplicando…" : "Aplicar"; principal: true; ativo: !Ponte.ocupado; clicado => { Ponte.aplicar(); } }
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------------------- cs2
+
+component Linhas inherits VerticalLayout {
+    in property <[ItemLinha]> itens;
+    for l[i] in root.itens: VerticalLayout {
+        if i > 0: Divisa { }
+        HorizontalLayout {
+            height: Tema.compacto ? 32px : 38px; spacing: 14px;
+            Text { width: 200px; text: l.texto; font-family: "Consolas"; font-size: 13px; color: Tema.texto; vertical-alignment: center; overflow: elide; }
+            Nota { text: l.nota; horizontal-stretch: 1; overflow: elide; }
+            Nota { text: l.veredito == 0 ? "útil" : l.veredito == 1 ? "neutra" : "evite"; color: l.veredito == 0 ? Tema.favor : l.veredito == 2 ? Tema.contra : Tema.apoio; font-weight: 600; }
+        }
+    }
+}
+
+/// Seletor sobre a coluna clara, com o texto no meio.
+component Claro inherits Rectangle {
+    in property <[string]> itens; in property <[string]> custos; in property <int> atual; in property <bool> mudou;
+    callback escolher(int);
+    height: 36px; border-radius: 10px;
+    background: Tema.fundo.with-alpha(ac.has-hover ? 0.10 : mudou ? 0.06 : 0); animate background { duration: Tema.rapido; }
+    accessible-role: combobox; accessible-value: tx.text; accessible-action-default => { lista.show(); }
+    HorizontalLayout {
+        alignment: center; spacing: 6px;
+        if root.mudou: VerticalLayout { alignment: center; Rectangle { width: 6px; height: 6px; border-radius: 3px; background: #d3221a; } }
+        tx := Text { text: root.atual >= 0 && root.atual < root.itens.length ? root.itens[root.atual] : "Outro"; font-size: 14px; font-weight: 700; color: Tema.fundo; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Icone { nome: "desce"; tamanho: 13px; cor: Tema.fundo; } }
+    }
+    ac := TouchArea { mouse-cursor: pointer; clicked => { lista.show(); } }
+    lista := PopupWindow {
+        x: (root.width - self.width) / 2; y: root.height + 4px; width: max(root.width, 190px); height: root.itens.length * 34px + 8px;
+        Entrada { salto: -6px; Rectangle {
+            background: Tema.painel; border-radius: 12px; border-width: 1px; border-color: Tema.realce;
+            VerticalLayout {
+                padding: 4px;
+                for t[i] in root.itens: Rectangle {
+                    height: 34px; border-radius: 9px; background: a2.has-hover ? Tema.relevo : Tema.relevo.with-alpha(0); animate background { duration: Tema.rapido; }
+                    HorizontalLayout {
+                        padding-left: 12px; padding-right: 12px; spacing: 10px;
+                        Text { text: t; font-size: 14px; font-weight: i == root.atual ? 700 : 500; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 1; }
+                        Text { text: i < root.custos.length ? root.custos[i] : ""; font-size: 12px; color: Tema.apoio; vertical-alignment: center; }
+                    }
+                    a2 := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+                }
+            }
+        } }
+    }
+}
+
+/// Uma linha da tabela: o seu valor e o de cada predefinição.
+component LinhaVideo inherits HorizontalLayout {
+    in property <ItemOpcao> o; in property <int> i;
+    in property <length> nome; in property <length> larg;
+    HorizontalLayout {
+        width: root.nome; spacing: 14px;
+        Peso { valor: o.custo; property <string> dica: o.custo == 3 ? "Pesa muito no FPS" : o.custo == 2 ? "Pesa um pouco" : o.custo == 1 ? "Quase não pesa" : "Não pesa";
+            TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(parent.dica, self.absolute-position.x + 8px, self.absolute-position.y + 34px); } else { Tema.tirar-dica(parent.dica); } } } }
+        Text { text: o.nome; font-size: 14px; font-weight: 600; color: Tema.texto; vertical-alignment: center; overflow: elide; min-width: 0px; }
+        if o.dica != "": VerticalLayout { alignment: center; Ajuda { texto: o.dica; } }
+        Rectangle { }
+    }
+    Rectangle {
+        width: root.larg;
+        HorizontalLayout { padding-left: 8px; padding-right: 8px; VerticalLayout { alignment: center; Claro { itens: o.escolhas; custos: o.custos; atual: o.atual; mudou: o.mudou; escolher(j) => { Ponte.por-video(root.i, j); } } } }
+    }
+    for v[j] in o.pres: Rectangle {
+        property <bool> igual: v == "" || (o.atual >= 0 && v == o.escolhas[o.atual]);
+        width: root.larg;
+        Text { text: v == "" ? "A sua" : v; font-size: 14px; font-weight: igual ? 500 : 700; color: igual ? Tema.fraco : Tema.texto; animate color { duration: Tema.medio; } }
+    }
+}
+
+export component PaginaVideo inherits Rectangle {
+    in-out property <int> aba;
+    property <int> aba-agora: aba; property <int> antes; property <length> vem;
+    changed aba-agora => { root.vem = root.aba > root.antes ? 20px : -20px; root.antes = root.aba; }
+    init => { root.antes = root.aba; }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: Tema.margem; padding-right: Tema.margem; padding-top: 32px; padding-bottom: 18px; spacing: 16px;
+            Cabeca { text: "Vídeo"; height: 44px; }
+            VerticalLayout { alignment: center; Segmento { itens: ["Vídeo", "Inicialização", "Comandos", "Cache"]; atual: root.aba; escolher(i) => { root.aba = i; } } }
+            Rectangle { }
+            if root.aba == 0 && Ponte.tem-video: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { alignment: center; Botao { height: 44px; discreto: true; texto: "Desfazer"; ativo: Ponte.video-mudou; clicado => { Ponte.desfazer-video(); } } }
+                VerticalLayout { alignment: center; Botao { height: 44px; principal: true; texto: Ponte.em-jogo ? "Feche o CS2 para salvar" : "Salvar no CS2"; ativo: Ponte.video-mudou && !Ponte.em-jogo; clicado => { Ponte.salvar-video(); } } }
+            }
+        }
+        if !Ponte.tem-cs2: VerticalLayout {
+            padding-left: Tema.margem; alignment: start; spacing: 6px;
+            Titulo { text: "Não encontrei o CS2"; }
+            Nota { text: "Instale pela Steam e abra o tab de novo."; font-size: 13px; }
+        }
+        if Ponte.tem-cs2 && root.aba == 0: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            if !Ponte.tem-video: Nota { text: "Abra o CS2 uma vez nesta conta e volte aqui."; font-size: 13px; }
+            if Ponte.tem-video: tb := Rectangle {
+                property <length> nome: Tema.janela < 1180px ? 216px : 250px;
+                property <length> larg: (Tema.util - 2 * Tema.margem - nome) / 5;
+                property <length> linha: max(44px, (Tema.altura - 98px - 28px - 84px) / Ponte.video.length);
+                height: 84px + linha * Ponte.video.length;
+                // A sua coluna, inteira, atrás das linhas
+                Rectangle { x: tb.nome; width: tb.larg; border-radius: 20px; background: Tema.texto; }
+                VerticalLayout {
+                    HorizontalLayout {
+                        height: 84px;
+                        HorizontalLayout {
+                            width: tb.nome; alignment: start; spacing: 8px; padding-bottom: 12px;
+                            VerticalLayout { alignment: end; Text { text: "Custo medido"; font-size: 13px; color: Tema.apoio; } }
+                            VerticalLayout { alignment: end; padding-bottom: 1px; Ajuda { texto: "Abra uma escolha para ver quanto ela tirou do FPS médio num teste publicado, com Ryzen 7 7800X3D e RX 9070 XT. No seu PC o número muda; a ordem, pouco."; } }
+                        }
+                        Rectangle { width: tb.larg; Text { text: "O seu"; font-size: 18px; font-weight: 800; color: Tema.fundo; } }
+                        for n[i] in Ponte.predefs: VerticalLayout {
+                            width: tb.larg; alignment: center; spacing: 6px;
+                            Text { text: n; font-size: 16px; font-weight: 700; color: Tema.texto; horizontal-alignment: center; }
+                            HorizontalLayout { alignment: center; Botao { height: 32px; min-width: 82px; texto: i == Ponte.predef ? "Em uso" : "Usar"; discreto: i == Ponte.predef; clicado => { Ponte.por-predef(i); } } }
+                        }
+                    }
+                    for o[i] in Ponte.video: Entrada { ordem: i; salto: 6px; height: tb.linha; Rectangle {
+                        Rectangle { y: 0; height: 1px; background: #80808038; }
+                        LinhaVideo { o: o; i: i; nome: tb.nome; larg: tb.larg; }
+                    } }
+                }
+            }
+        } }
+        if Ponte.tem-cs2 && root.aba == 1: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            VerticalLayout {
+                spacing: 20px;
+                Entrada { ordem: 0; Painel {
+                    VerticalLayout {
+                        padding: 20px; spacing: 12px;
+                        HorizontalLayout { alignment: start; spacing: 9px; Titulo { text: "Ao abrir pelo tab"; } VerticalLayout { alignment: center; Ajuda { texto: "Usadas pelo botão Jogar, junto com as da Steam."; } } }
+                        Campo { valor <=> Ponte.args; dica: "Por exemplo: -console"; editado(t) => { Ponte.por-args(t); } }
+                        Linhas { itens: Ponte.args-linhas; }
+                    }
+                } }
+                Entrada { ordem: 2; Painel {
+                    VerticalLayout {
+                        padding: 20px; spacing: 12px;
+                        HorizontalLayout { alignment: start; spacing: 9px; Titulo { text: "Salvas na Steam"; } VerticalLayout { alignment: center; Ajuda { texto: "O tab só lê. Para mudar: Steam, CS2, Propriedades, Opções de inicialização."; } } }
+                        if Ponte.steam-linhas.length == 0: Nota { text: "Nenhuma"; }
+                        Linhas { itens: Ponte.steam-linhas; }
+                        if Ponte.steam-ruim: HorizontalLayout {
+                            alignment: start;
+                            Botao { texto: "Copiar versão limpa"; clicado => { Ponte.copiar(Ponte.steam-limpa); } }
+                        }
+                    }
+                } }
+            }
+        } }
+        if Ponte.tem-cs2 && root.aba == 2: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            VerticalLayout {
+                spacing: 12px;
+                Painel {
+                    VerticalLayout {
+                        padding: 20px; padding-bottom: 14px;
+                        Ajeite { nome: "Carregar o tab.cfg"; dica: "Carregado só pelo botão Jogar. Seu autoexec não muda.";
+                            Chave { nome: "Carregar o tab.cfg"; ligada: Ponte.usar-cfg; trocar => { Ponte.por-opcao("usar-cfg"); } } }
+                        Divisa { }
+                        Ajeite { nome: "Limite de FPS"; dica: "Um limite que o PC sustenta deixa o jogo mais regular. 0 é sem limite.";
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for s in Ponte.fps-sugestoes: Botao { texto: s; discreto: Ponte.fps-max != s; clicado => { Ponte.por-fps(s); } }
+                                Campo { width: 90px; valor <=> Ponte.fps-max; dica: "FPS"; editado(t) => { Ponte.por-fps(t); } }
+                            }
+                        }
+                        Divisa { }
+                        Ajeite { nome: "Avisar quando algo estiver ruim"; dica: "O jogo mostra tempo de quadro, ping e perda só quando passam do normal.";
+                            Chave { nome: "Avisar quando algo estiver ruim"; ligada: Ponte.telemetria; trocar => { Ponte.por-opcao("telemetria"); } } }
+                        Divisa { }
+                        VerticalLayout {
+                            padding-top: 12px; spacing: 8px;
+                            Corpo { text: "Seus comandos"; font-weight: 600; }
+                            Campo { varias: true; valor <=> Ponte.cfg-extra; dica: "Um por linha, como no console"; editado(t) => { Ponte.por-extra(t); } }
+                            HorizontalLayout { alignment: end; Botao { texto: "Salvar tab.cfg"; principal: true; ativo: Ponte.usar-cfg; clicado => { Ponte.salvar-cfg(); } } }
+                        }
+                    }
+                }
+            }
+        } }
+        if Ponte.tem-cs2 && root.aba == 3: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+            topo: 0px;
+            Painel {
+                VerticalLayout {
+                    padding: 20px; spacing: 12px;
+                    Titulo { text: "Cache de shaders"; }
+                    Corpo { text: Ponte.cache; }
+                    Nota { text: "Só vale a pena depois de trocar o driver ou atualizar o jogo. As primeiras partidas engasgam mais."; font-size: 13px; wrap: word-wrap; }
+                    HorizontalLayout { alignment: start; Botao { texto: "Limpar cache"; ativo: !Ponte.em-jogo && !Ponte.ocupado; clicado => { Ponte.limpar-cache(); } } }
+                }
+            }
+        } }
+    }
+}
+
+// ---------------------------------------------------------------- opções
+
+/// Linha das Opções: nome, explicação à vista e o controle.
+component Linha inherits VerticalLayout {
+    in property <string> nome; in property <string> texto; in property <bool> primeira;
+    if !root.primeira: Divisa { }
+    HorizontalLayout {
+        min-height: Tema.compacto ? 60px : 76px; spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 1px;
+            Text { text: root.nome; font-size: 15px; font-weight: 600; color: Tema.texto; wrap: word-wrap; }
+            if root.texto != "": Text { text: root.texto; font-size: 13px; color: Tema.apoio; wrap: word-wrap; }
+        }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+/// Miniatura de um tema, com as cores dele.
+component Amostra inherits VerticalLayout {
+    in property <string> nome; in property <int> i;
+    in property <color> fundo; in property <color> lateral; in property <color> peca; in property <color> texto;
+    property <bool> atual: Tema.nome == i;
+    spacing: 12px; horizontal-stretch: 1; min-width: 0px; preferred-width: 200px;
+    Rectangle {
+        height: self.width * 0.62;
+        Rectangle { x: -6px; y: -6px; width: parent.width + 12px; height: parent.height + 12px; border-radius: 24px; border-width: 3px; border-color: root.atual ? Tema.texto : ta.has-hover ? Tema.texto.with-alpha(0.3) : Tema.texto.with-alpha(0); animate border-color { duration: Tema.medio; } }
+        Rectangle {
+            border-radius: 18px; clip: true; background: root.fundo; border-width: 1px; border-color: Tema.realce;
+            Rectangle {
+                x: 0; width: 44px; background: root.lateral;
+                Rectangle { y: 16px; width: 18px; height: 6px; border-radius: 3px; background: Tema.contra; }
+                for k in 3: Rectangle { y: 34px + k * 22px; width: 14px; height: 14px; border-radius: 5px; background: root.peca; }
+            }
+            Rectangle { x: 60px; y: 16px; width: (parent.width - 76px) * 0.62; height: 12px; border-radius: 6px; background: root.texto; }
+            Rectangle { x: 60px; y: 38px; width: parent.width - 76px; height: parent.height - 88px; border-radius: 10px; background: root.peca; }
+            Rectangle { x: 60px; y: parent.height - 41px; width: parent.width - 76px; height: 25px; border-radius: 9px; background: root.peca; }
+        }
+        accessible-role: button; accessible-label: "Tema " + root.nome; accessible-action-default => { Ponte.por-tema(root.i); }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { Ponte.por-tema(root.i); } }
+    }
+    Text { text: root.nome; font-size: 15px; font-weight: root.atual ? 700 : 500; color: root.atual ? Tema.texto : Tema.apoio; }
+}
+
+component Categoria inherits Rectangle {
+    in property <string> nome; in property <bool> atual;
+    callback abrir;
+    height: 48px; border-radius: 12px;
+    background: atual ? Tema.relevo : tc.has-hover ? Tema.relevo.with-alpha(0.5) : Tema.relevo.with-alpha(0); animate background { duration: Tema.rapido; easing: Curva.some; }
+    accessible-role: tab; accessible-label: nome; accessible-item-selected: atual; accessible-action-default => { root.abrir(); }
+    tc := TouchArea { mouse-cursor: pointer; clicked => { root.abrir(); } }
+    Text { x: 16px; text: root.nome; font-size: 15px; font-weight: root.atual ? 700 : 500; color: root.atual || tc.has-hover ? Tema.texto : Tema.apoio; animate color { duration: Tema.rapido; } }
+}
+
+export component PaginaOpcoes inherits Rectangle {
+    in-out property <int> aba;
+    property <[string]> nomes: ["Aparência", "Início e jogo", "Internet e FACEIT", "Seus dados", "Sua máquina", "Sobre"];
+    HorizontalLayout {
+        padding-left: Tema.margem; padding-right: Tema.margem; padding-top: 32px; spacing: Tema.janela < 1180px ? 36px : 56px;
+        VerticalLayout {
+            width: 250px; alignment: start; spacing: 3px;
+            Cabeca { text: "Opções"; }
+            Rectangle { height: 17px; }
+            for n[i] in root.nomes: Categoria { nome: n; atual: root.aba == i; abrir => { root.aba = i; } }
+        }
+        Rolagem {
+            topo: 4px; lado: 6px; horizontal-stretch: 1;
+            Text { text: root.nomes[root.aba]; font-size: 24px; font-weight: 800; letter-spacing: -0.7px; color: Tema.texto; }
+            Rectangle { height: root.aba == 0 ? 30px : 14px; }
+            if root.aba == 0: Entrada { VerticalLayout {
+                HorizontalLayout {
+                    spacing: 22px;
+                    Amostra { i: 0; nome: "Preto"; fundo: #000000; lateral: #0b0b0b; peca: #1a1a1a; texto: #ffffff; }
+                    Amostra { i: 1; nome: "Grafite"; fundo: #17181a; lateral: #1c1e20; peca: #2b2e32; texto: #ffffff; }
+                    Amostra { i: 2; nome: "Claro"; fundo: #f3f3f3; lateral: #ffffff; peca: #dedede; texto: #111111; }
+                }
+                Rectangle { height: 26px; }
+                Linha { nome: "Animações"; texto: "Como as telas e os números entram"; Segmento { itens: ["Desligadas", "Rápidas", "Suaves"]; atual: Tema.movimento; escolher(i) => { Ponte.por-movimento(i); } } }
+                Linha { nome: "Menu lateral"; Segmento { itens: ["Só ícones", "Com nomes"]; atual: Tema.nomes ? 1 : 0; escolher(i) => { Ponte.por-lateral(i == 1); } } }
+                Linha { nome: "Listas compactas"; texto: "Linhas mais baixas, mais coisa na tela"; Chave { nome: "Listas compactas"; ligada: Tema.compacto; trocar => { Ponte.por-opcao("compacto"); } } }
+            } }
+            if root.aba == 1: Entrada { VerticalLayout {
+                Linha { primeira: true; nome: "Abrir com o Windows"; texto: "Começa na bandeja e espera o jogo"; Chave { nome: "Abrir com o Windows"; ligada: Ponte.inicio; trocar => { Ponte.por-opcao("inicio"); } } }
+                Linha { nome: "Fechar para a bandeja"; texto: "O X esconde a janela. Para sair de vez, use o menu do ícone"; Chave { nome: "Fechar para a bandeja"; ligada: Ponte.bandeja; trocar => { Ponte.por-opcao("bandeja"); } } }
+                Linha { nome: "Sumir da tela quando o CS2 abrir"; texto: "O tab vai para a bandeja e para de desenhar"; Chave { nome: "Sumir da tela quando o CS2 abrir"; ligada: Ponte.esconder; trocar => { Ponte.por-opcao("esconder"); } } }
+                Linha { nome: "Segurar os navegadores durante o jogo"; texto: "Ficam por último na fila da CPU e voltam ao normal depois. Com a FACEIT aberta, nenhum programa é tocado"; Chave { nome: "Segurar os navegadores durante o jogo"; ligada: Ponte.economia; trocar => { Ponte.por-opcao("economia"); } } }
+                Linha { nome: "Guardar o FPS de cada partida"; texto: "O próprio CS2 mede. Aparece na partida aberta, na aba FACEIT"; Chave { nome: "Guardar o FPS de cada partida"; ligada: Ponte.medir; trocar => { Ponte.por-opcao("medir"); } } }
+            } }
+            if root.aba == 2: Entrada { VerticalLayout {
+                Linha { primeira: true; nome: "Usar a internet"; texto: "Só para a FACEIT, e só quando você abre a aba dela"; Chave { nome: "Usar a internet"; ligada: Ponte.internet; trocar => { Ponte.por-opcao("internet"); } } }
+                Linha { nome: "Conta da FACEIT"; texto: Ponte.fc-elo != "" ? Ponte.fc-nick + ", nível " + Ponte.fc-nivel : "Nenhuma conectada"; Botao { texto: Ponte.fc-elo != "" ? "Esquecer a chave" : "Conectar"; clicado => { if (Ponte.fc-elo != "") { Ponte.fc-esquecer(); } else { Ponte.pagina = 5; } } } }
+            } }
+            if root.aba == 3: Entrada { VerticalLayout {
+                Linha { primeira: true; nome: "Pasta do tab"; texto: "Preferências, histórico, treino, cópias de segurança e a chave da FACEIT, cifrada"; Botao { texto: "Abrir pasta"; clicado => { Ponte.abrir-dados(); } } }
+                Linha { nome: "Voltar o Windows ao que era"; texto: "Desfaz tudo que o tab mudou, na ordem certa"; Botao { texto: "Desfazer tudo"; ativo: Ponte.tem-volta && !Ponte.ocupado; clicado => { Ponte.desfazer-tudo(); } } }
+            } }
+            if root.aba == 4: Entrada { VerticalLayout {
+                for m[i] in Ponte.maquina: Linha { primeira: i == 0; nome: m; }
+            } }
+            if root.aba == 5: Entrada { VerticalLayout {
+                Linha { primeira: true; nome: "tab " + Ponte.versao; texto: "Não lê a memória do CS2, não injeta nada, não desenha sobre o jogo e não simula mouse ou teclado"; }
+                Linha { nome: "Interface feita com Slint"; Botao { texto: "slint.dev"; clicado => { Ponte.abrir-link("https://slint.dev"); } } }
+            } }
+        }
+    }
+}

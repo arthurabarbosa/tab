@@ -1,0 +1,951 @@
+import { Tema, Curva } from "tema.slint";
+import { Ponte, ItemStat, ItemPonto, ItemMetrica, ItemContra, ItemMedida, ItemTimeJogo, ItemLeitura, ItemQuem, ItemConta } from "dados.slint";
+import { Titulo, Corpo, Nota, Botao, Segmento, Seletor, Campo, Painel, Cabeca, Icone, Entrada, Ajuda, Divisa, Conta, Gaveta } from "pecas.slint";
+import { Rolagem } from "paginas.slint";
+
+// ------------------------------------------------------------------- peças
+
+component Cartao inherits Rectangle {
+    in property <bool> vivo;
+    background: vivo ? Tema.relevo.with-alpha(0.75) : Tema.painel.with-alpha(0.92);
+    border-radius: 18px;
+    animate background { duration: Tema.rapido; }
+}
+component Rotulo inherits Text { font-size: 13px; color: Tema.apoio; vertical-alignment: center; }
+component Secao inherits HorizontalLayout {
+    in property <string> texto;
+    in property <string> dica;
+    height: 32px; spacing: 9px;
+    Text { text: root.texto; font-size: 17px; font-weight: 700; letter-spacing: -0.2px; color: Tema.texto; vertical-alignment: center; }
+    if root.dica != "": VerticalLayout { alignment: center; Ajuda { texto: root.dica; } }
+    Rectangle { horizontal-stretch: 1; }
+    @children
+}
+/// Texto que se comporta como botão.
+component Elo inherits Rectangle {
+    in property <string> texto;
+    in property <string> icone;
+    in property <color> cor: Tema.apoio;
+    callback clicado;
+    min-width: tx.preferred-width + (icone != "" ? 22px : 0px); height: 32px; horizontal-stretch: 0;
+    accessible-role: button; accessible-label: texto; accessible-action-default => { root.clicado(); }
+    if root.icone != "": Icone { x: 0; nome: root.icone; tamanho: 15px; cor: tx.color; }
+    tx := Text { x: root.icone != "" ? 21px : 0px; text: root.texto; font-size: 13px; font-weight: 600; color: te.has-hover ? Tema.texto : root.cor; animate color { duration: Tema.rapido; } }
+    te := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+}
+component Seta inherits Path {
+    in property <bool> sobe;
+    in property <bool> boa;
+    width: 8px; height: 7px; viewbox-width: 8; viewbox-height: 7;
+    fill: boa ? Tema.vitoria : Tema.derrota;
+    commands: sobe ? "M 4 0 L 8 7 L 0 7 Z" : "M 0 0 L 8 0 L 4 7 Z";
+}
+component Barra inherits Rectangle {
+    in property <float> parte;
+    in property <color> cor: Tema.texto;
+    in property <int> ordem;
+    property <bool> foi: !Tema.anima;
+    property <float> g: foi ? 1 : 0;
+    property <float> ini;
+    animate g { duration: Tema.lento; delay: min(root.ordem, 14) * Tema.passo; easing: Curva.chega; }
+    init => { root.ini = root.g; root.foi = true; }
+    // Mudar o filtro leva a barra do valor antigo ao novo
+    property <float> p: parte;
+    animate p { duration: Tema.medio; easing: Curva.anda; }
+    height: 4px; border-radius: 2px; background: Tema.relevo;
+    Rectangle { x: 0; width: parent.width * (root.p * root.g).clamp(0, 1); border-radius: 2px; background: root.cor; }
+}
+component Etiqueta inherits Rectangle {
+    in property <string> texto;
+    in property <color> cor: Tema.apoio;
+    in property <length> larg: 46px;
+    width: larg; height: 22px; border-radius: 6px; background: cor.with-alpha(0.14);
+    Text { text: root.texto; color: root.cor; font-size: 12px; font-weight: 700; }
+}
+/// Vitória cheia, derrota vazada: dá para ler sem depender da cor.
+component Quadradinho inherits Rectangle {
+    in property <bool> venceu;
+    border-radius: 4px; border-width: 2px;
+    border-color: venceu ? Tema.vitoria : Tema.derrota;
+    background: venceu ? Tema.vitoria : Tema.derrota.with-alpha(0);
+}
+
+component Metrica inherits Cartao {
+    in property <ItemMetrica> m;
+    in property <int> ordem;
+    in property <length> alt: 154px;
+    property <bool> foi: !Tema.anima;
+    property <float> g: foi ? 1 : 0;
+    property <float> ini;
+    animate g { duration: Tema.lento * 1.3; delay: root.ordem * Tema.passo; easing: Curva.chega; }
+    init => { root.ini = root.g; root.foi = true; }
+    vivo: area.has-hover;
+    horizontal-stretch: 1; preferred-width: 100px; min-width: 100px; height: alt;
+    accessible-role: text; accessible-label: m.nome + ": " + m.valor + m.sufixo;
+    area := TouchArea { }
+    VerticalLayout {
+        padding: 18px; padding-bottom: 16px; spacing: 3px;
+        HorizontalLayout {
+            height: 20px; spacing: 6px;
+            Rotulo { text: m.nome; overflow: elide; horizontal-stretch: 1; }
+            if m.ult != "": VerticalLayout { alignment: center; Seta { sobe: m.sobe; boa: m.boa; } }
+            if m.ult != "": Text {
+                text: m.ult; font-size: 12px; color: Tema.apoio; vertical-alignment: center;
+                TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica("Nas últimas 10", self.absolute-position.x + self.width / 2, self.absolute-position.y + 20px); } else { Tema.tirar-dica("Nas últimas 10"); } } }
+            }
+        }
+        HorizontalLayout {
+            height: 36px; spacing: 2px; alignment: start;
+            Conta { valor: m.valor; font-size: 29px; font-weight: 800; letter-spacing: -0.8px; color: Tema.texto; vertical-alignment: center; }
+            if m.sufixo != "": Text { text: m.sufixo; font-size: 17px; font-weight: 700; color: Tema.apoio; vertical-alignment: center; }
+        }
+        Rectangle { height: 8px; }
+        h := Rectangle {
+            vertical-stretch: 1;
+            for i in m.barras.length: Rectangle {
+                property <float> b: m.barras[i];
+                animate b { duration: Tema.medio; easing: Curva.anda; }
+                x: i * (h.width + 3px) / m.barras.length; width: (h.width + 3px) / m.barras.length - 3px; border-radius: 1.5px;
+                height: max(2px, b * h.height * clamp(root.g * 1.6 - i * 0.043, 0, 1)); y: h.height - self.height;
+                background: i == m.alvo ? Tema.destaque : root.vivo ? Tema.realce.brighter(30%) : Tema.realce;
+                animate background { duration: Tema.rapido; }
+            }
+        }
+    }
+}
+
+/// O gráfico: uma partida por ponto, com a média de 10 atrás. Clicar abre a partida.
+component Curvas inherits Rectangle {
+    in property <length> alt: 270px;
+    property <int> n: Ponte.fc-barras.length;
+    property <length> passo: n > 1 ? g.width / (n - 1) : g.width;
+    property <int> alvo: -1;
+    function mirar() { root.alvo = ar.has-hover && root.n > 0 ? clamp(round((ar.mouse-x - g.x) / root.passo), 0, root.n - 1) : -1; }
+    changed n => { root.alvo = -1; }
+    property <bool> foi: !Tema.anima;
+    property <float> v: foi ? 1 : 0;
+    property <float> ini;
+    animate v { duration: foi ? Tema.lento * 1.5 : 0ms; easing: Curva.anda; }
+    init => { root.ini = root.v; root.foi = true; }
+    // Outra medida ou outro filtro: a linha é traçada de novo
+    property <string> chave: Ponte.fc-medida + "/" + Ponte.fc-modo + "/" + Ponte.fc-mapa + "/" + Ponte.fc-tempo + "/" + Ponte.fc-modelo;
+    changed chave => { if (Tema.anima) { root.foi = false; } }
+    Timer { interval: 20ms; running: !root.foi; triggered => { root.foi = true; } }
+    height: alt;
+    // Referência: a média do jogo no rating, a da pessoa no resto
+    if Ponte.fc-ref-y >= 0 && Ponte.fc-ref-y <= 1: Rectangle {
+        y: g.y + (1 - Ponte.fc-ref-y) * g.height; height: 1px;
+        for k in floor(root.width / 8px): Rectangle { x: k * 8px; width: 3px; background: Tema.realce; }
+        Text { x: parent.width - self.width; y: 5px; text: Ponte.fc-ref; font-size: 12px; color: Tema.fraco; }
+    }
+    Rectangle {
+        x: 0; width: parent.width * root.v; clip: true;
+        g := Rectangle {
+            x: 8px; y: 26px; width: root.width - 16px; height: root.alt - 40px;
+            Path { width: g.width; height: g.height; viewbox-width: g.width / 1px; viewbox-height: g.height / 1px; stroke: Tema.fraco.with-alpha(0.75); stroke-width: 1.4px; fill: transparent; commands: Ponte.fc-linha(2, g.width / 1px, g.height / 1px, Ponte.fc-versao); }
+            if root.alvo >= 0: Rectangle { x: root.alvo * root.passo; width: 1px; background: Tema.realce; }
+            Path { width: g.width; height: g.height; viewbox-width: g.width / 1px; viewbox-height: g.height / 1px; stroke: Tema.texto; stroke-width: 2px; fill: transparent; commands: Ponte.fc-linha(0, g.width / 1px, g.height / 1px, Ponte.fc-versao); }
+            for b[i] in Ponte.fc-barras: Rectangle {
+                property <length> d: i == root.alvo ? 15px : 10px;
+                x: i * root.passo - d / 2; y: (1 - b.altura) * g.height - d / 2; width: d; height: d; border-radius: d / 2;
+                background: i == root.alvo ? self.border-color : Tema.fundo; border-width: 2.5px; border-color: b.venceu ? Tema.vitoria : Tema.derrota;
+                animate d { duration: Tema.rapido; easing: Curva.chega; }
+            }
+        }
+    }
+    ar := TouchArea { mouse-cursor: pointer; changed has-hover => { root.mirar(); } changed mouse-x => { root.mirar(); } clicked => { root.mirar(); if (root.alvo >= 0) { Tema.tirar-dica(""); Ponte.fc-abrir(Ponte.fc-barras[root.alvo].id); } } }
+    // O que está embaixo do mouse
+    if root.alvo >= 0: Rectangle {
+        property <length> cx: g.x + root.alvo * root.passo;
+        x: clamp(cx - self.width / 2, 0px, root.width - self.width); y: 0px; height: 24px; width: fala.preferred-width + 20px;
+        background: Tema.realce; border-radius: 7px;
+        animate x { duration: Tema.rapido; easing: Curva.chega; }
+        fala := HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text { text: Ponte.fc-barras[root.alvo].valor; font-size: 13px; font-weight: 800; color: Tema.texto; vertical-alignment: center; } Text { text: Ponte.fc-barras[root.alvo].titulo; font-size: 12px; color: Tema.apoio; vertical-alignment: center; } }
+    }
+}
+
+/// Um ponto a melhorar. Escolhido, abre o treino logo abaixo da fileira.
+component Ponto inherits Rectangle {
+    in property <ItemPonto> p;
+    in property <int> n;
+    in property <bool> aberto;
+    callback clicado;
+    horizontal-stretch: 1; preferred-width: 100px; min-width: 100px;
+    min-height: dentro.min-height;
+    accessible-role: button; accessible-label: p.titulo; accessible-expandable: true; accessible-expanded: aberto;
+    accessible-action-default => { root.clicado(); }
+    Rectangle { y: 0; height: 1px; background: Tema.realce; }
+    Rectangle { x: 0; y: 0; height: 2px; width: root.aberto ? parent.width : ap.has-hover ? parent.width * 0.25 : 0px; background: Tema.destaque; animate width { duration: Tema.medio; easing: Curva.anda; } }
+    ap := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+    dentro := HorizontalLayout {
+        padding-top: 16px; padding-bottom: 14px; padding-right: 10px; spacing: 13px;
+        VerticalLayout { alignment: start; Text { text: n; width: 15px; font-size: 20px; font-weight: 800; color: n == 1 ? Tema.destaque : Tema.fraco; } }
+        VerticalLayout {
+            horizontal-stretch: 1; spacing: 4px; alignment: start;
+            Text { text: p.titulo; font-size: 15px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+            Text { text: p.prova; font-size: 13px; color: Tema.apoio; wrap: word-wrap; }
+            if p.treinando: Text { text: "Em treino"; font-size: 12px; font-weight: 700; color: Tema.destaque; }
+        }
+    }
+}
+
+component Padrao inherits Cartao {
+    in property <string> titulo;
+    in property <[ItemStat]> itens;
+    horizontal-stretch: 1; preferred-width: 200px;
+    VerticalLayout {
+        padding: 18px; spacing: 13px; alignment: start;
+        Rotulo { text: root.titulo; }
+        if root.itens.length == 0: Nota { text: "Sem partidas"; }
+        for s[i] in root.itens: VerticalLayout {
+            spacing: 7px;
+            HorizontalLayout {
+                spacing: 8px;
+                Corpo { text: s.nome; horizontal-stretch: 1; overflow: elide; }
+                Nota { text: s.n; font-size: 12px; }
+                Text { text: s.vitorias; width: 42px; horizontal-alignment: right; font-size: 14px; font-weight: 700; color: s.ruim ? Tema.derrota : Tema.texto; }
+            }
+            Barra { parte: s.parte; ordem: i; cor: s.ruim ? Tema.derrota : Tema.texto; }
+        }
+    }
+}
+
+component Celula inherits Text {
+    in property <length> largura: 58px;
+    width: largura; color: Tema.texto; font-size: 13px; horizontal-alignment: right; vertical-alignment: center;
+}
+
+component Foto inherits Rectangle {
+    in property <length> lado: 30px;
+    width: lado; height: lado;
+    if Ponte.fc-tem-foto: Image { width: root.lado; height: root.lado; source: Ponte.fc-foto; image-fit: fill; }
+    if !Ponte.fc-tem-foto: Rectangle { border-radius: root.lado / 2; background: Tema.relevo; Text { text: Ponte.fc-inicial; font-size: root.lado * 0.42; font-weight: 700; color: Tema.texto; } }
+}
+
+component Comparado inherits HorizontalLayout {
+    in property <ItemContra> c;
+    in property <int> ordem;
+    property <bool> foi: !Tema.anima;
+    property <float> g: foi ? 1 : 0;
+    property <float> ini;
+    animate g { duration: Tema.lento; delay: min(root.ordem, 14) * Tema.passo; easing: Curva.chega; }
+    init => { root.ini = root.g; root.foi = true; }
+    property <float> pe: c.parte-eu; property <float> ps: c.parte-sala;
+    animate pe, ps { duration: Tema.medio; easing: Curva.anda; }
+    height: 44px; spacing: 14px;
+    Conta { width: 66px; valor: c.eu; font-size: 16px; font-weight: 800; color: c.igual ? Tema.texto : c.ruim ? Tema.derrota : Tema.vitoria; horizontal-alignment: right; vertical-alignment: center; }
+    VerticalLayout { alignment: center; horizontal-stretch: 1; preferred-width: 100px; Rectangle {
+        height: 4px; border-radius: 2px; background: Tema.relevo;
+        Rectangle { x: parent.width - self.width; width: parent.width * root.pe * root.g; border-radius: 2px; background: Tema.texto; }
+    } }
+    Rotulo { width: 200px; text: c.nome; horizontal-alignment: center; overflow: elide; }
+    VerticalLayout { alignment: center; horizontal-stretch: 1; preferred-width: 100px; Rectangle {
+        height: 4px; border-radius: 2px; background: Tema.relevo;
+        Rectangle { x: 0; width: parent.width * root.ps * root.g; border-radius: 2px; background: Tema.fraco; }
+    } }
+    Conta { width: 66px; valor: c.sala; font-size: 16px; font-weight: 700; color: Tema.apoio; vertical-alignment: center; }
+}
+
+// ----------------------------------------------------------- partida aberta
+
+/// Sua média e a da sala como marcas num trilho; o ponto é esta partida.
+component Trilho inherits HorizontalLayout {
+    in property <ItemMedida> m;
+    in property <int> ordem;
+    property <bool> foi: !Tema.anima;
+    property <float> g: foi ? 1 : 0;
+    property <float> ini;
+    animate g { duration: Tema.lento; delay: min(root.ordem, 14) * Tema.passo; easing: Curva.chega; }
+    init => { root.ini = root.g; root.foi = true; }
+    height: 42px; spacing: 16px;
+    Rotulo { text: m.nome; width: 118px; overflow: elide; color: Tema.texto; }
+    Text { text: m.valor; width: 52px; font-size: 16px; font-weight: 800; color: m.tom < 0 ? Tema.derrota : Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+    t := Rectangle {
+        horizontal-stretch: 1; min-width: 60px;
+        Rectangle { height: 2px; background: Tema.relevo; }
+        property <float> de: m.media-x >= 0 ? m.media-x : 0.5;
+        property <float> ate: de + (m.valor-x - de) * root.g;
+        Rectangle { height: 2px; x: min(t.de, t.ate) * t.width; width: abs(t.ate - t.de) * t.width; background: m.tom < 0 ? Tema.derrota : Tema.texto; }
+        if m.sala-x >= 0: Rectangle { x: m.sala-x * t.width - 1px; width: 2px; height: 8px; background: Tema.fraco.with-alpha(0.7); }
+        if m.media-x >= 0: Rectangle { x: m.media-x * t.width - 1px; width: 2px; height: 16px; background: Tema.apoio; }
+        Rectangle { width: 12px; height: 12px; border-radius: 6px; x: t.ate * t.width - 6px; background: m.tom < 0 ? Tema.derrota : Tema.texto; }
+    }
+    Text { text: m.media; width: 52px; font-size: 13px; color: Tema.apoio; horizontal-alignment: right; vertical-alignment: center; }
+    Text { text: m.sala; width: 46px; font-size: 13px; color: Tema.fraco; horizontal-alignment: right; vertical-alignment: center; }
+}
+
+/// Dourado só da estrela do MVP.
+global Ouro { out property <color> cor: Tema.nome == 2 ? #b97a00 : #ffc53d; }
+
+component Estrela inherits Rectangle {
+    in property <length> lado: 16px;
+    width: lado; height: lado;
+    Path { width: root.lado; height: root.lado; viewbox-width: 20; viewbox-height: 20; fill: Ouro.cor; commands: "M 10 1.8 L 12.5 7.2 L 18.4 7.9 L 14 11.9 L 15.2 17.7 L 10 14.8 L 4.8 17.7 L 6 11.9 L 1.6 7.9 L 7.5 7.2 Z"; }
+}
+
+/// Foto redonda, ou a inicial enquanto não há foto. No MVP, anel e estrela.
+component Retrato inherits Rectangle {
+    in property <ItemQuem> q; in property <length> lado: 28px; in property <bool> estrela: true;
+    width: lado; height: lado;
+    if q.mvp: Rectangle { x: -2px; y: -2px; width: root.lado + 4px; height: root.lado + 4px; border-radius: self.width / 2; background: Ouro.cor; }
+    if !q.tem-foto: Rectangle { width: root.lado; height: root.lado; border-radius: root.lado / 2; background: Tema.realce; Text { text: q.inicial; font-size: root.lado * 0.42; font-weight: 700; color: Tema.texto; } }
+    // Já vem redonda, com a borda suave e no tamanho exato
+    Image { width: root.lado; height: root.lado; source: root.lado > 40px ? q.grande : q.foto; image-fit: fill; opacity: q.tem-foto ? 1 : 0; animate opacity { duration: Tema.medio; easing: Curva.some; } }
+    if q.mvp && root.estrela: Rectangle {
+        property <length> d: max(15px, root.lado * 0.36);
+        x: root.lado - d * 0.78; y: -d * 0.22; width: d; height: d; border-radius: d / 2; background: Tema.fundo;
+        Estrela { lado: parent.d * 0.8; }
+    }
+}
+
+/// Verificado, Plus e Premium. `curto` usa só o símbolo, para caber na tabela.
+component Selos inherits HorizontalLayout {
+    in property <ItemQuem> q; in property <bool> curto; in property <color> cor: Tema.texto; in property <color> fundo: Tema.fundo;
+    property <string> nome: q.plano == 2 ? "Premium" : "Plus";
+    spacing: 5px; alignment: start;
+    if q.verificado: VerticalLayout { alignment: center; vs := Rectangle {
+        width: root.curto ? 15px : 18px; height: self.width; border-radius: self.width / 2; background: #2f8cff;
+        accessible-role: text; accessible-label: "Verificado";
+        Icone { nome: "ok"; cor: white; tamanho: parent.width - 4px; }
+        TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica("Usuário verificado", self.absolute-position.x + 8px, self.absolute-position.y + 18px); } else { Tema.tirar-dica("Usuário verificado"); } } }
+    } }
+    if q.plano > 0: VerticalLayout { alignment: center; Rectangle {
+        height: root.curto ? 15px : 20px; width: root.curto ? 15px : pl.preferred-width + 14px; border-radius: root.curto ? 4px : 6px;
+        background: q.plano == 2 ? root.cor : root.cor.with-alpha(0); border-width: 1px; border-color: root.cor;
+        accessible-role: text; accessible-label: "FACEIT " + root.nome;
+        pl := Text { text: root.curto ? (q.plano == 2 ? "P" : "+") : root.nome; font-size: root.curto ? 10px : 11px; font-weight: 800; color: q.plano == 2 ? root.fundo : root.cor; }
+        TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica("FACEIT " + root.nome, self.absolute-position.x + 8px, self.absolute-position.y + 18px); } else { Tema.tirar-dica("FACEIT " + root.nome); } } }
+    } }
+}
+
+/// O MVP da partida: o maior rating da sala.
+component CartaoMvp inherits Rectangle {
+    in property <bool> largo;
+    height: 116px; border-radius: 20px; background: Tema.painel;
+    if Ponte.fc-mvp.tem: HorizontalLayout {
+        padding-left: 22px; padding-right: 28px; spacing: 20px;
+        VerticalLayout { alignment: center; Retrato { q: Ponte.fc-mvp.quem; lado: 76px; } }
+        VerticalLayout {
+            alignment: center; spacing: 4px; horizontal-stretch: 1;
+            HorizontalLayout { alignment: start; spacing: 6px; VerticalLayout { alignment: center; Estrela { lado: 15px; } } Text { text: "MVP da partida"; font-size: 13px; font-weight: 700; color: Ouro.cor; vertical-alignment: center; } }
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: Ponte.fc-mvp.nick; font-size: 26px; font-weight: 800; letter-spacing: -0.7px; color: Tema.texto; overflow: elide; min-width: 0px; vertical-alignment: center; }
+                Selos { q: Ponte.fc-mvp.quem; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+        for v[i] in [{ n: "Rating", v: Ponte.fc-mvp.rating }, { n: "K/D/A", v: Ponte.fc-mvp.kda }, { n: "ADR", v: Ponte.fc-mvp.adr }, { n: "Headshot", v: Ponte.fc-mvp.hs }, { n: "K/D", v: Ponte.fc-mvp.kd }]: HorizontalLayout {
+            visible: root.largo || i < 4; width: root.largo || i < 4 ? self.preferred-width : 0px;
+            VerticalLayout { alignment: center; spacing: 1px; Text { text: v.v; font-size: 24px; font-weight: 800; letter-spacing: -0.6px; color: Tema.texto; } Text { text: v.n; font-size: 13px; color: Tema.apoio; } }
+        }
+    }
+}
+
+component Tabela inherits VerticalLayout {
+    in property <ItemTimeJogo> t; in property <string> nome;
+    in property <length> cel: Tema.janela < 1200px ? 38px : 44px;
+    spacing: 3px;
+    HorizontalLayout {
+        height: 32px; padding-left: 16px; padding-right: 16px; spacing: 6px;
+        Text { text: root.nome; font-size: 15px; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+        Text { text: " " + t.placar; font-size: 15px; font-weight: 800; color: t.venceu ? Tema.vitoria : Tema.fraco; vertical-alignment: center; }
+        Rectangle { }
+        for h in ["K", "D", "A", "ADR", "HS"]: Rotulo { width: root.cel; text: h; font-size: 12px; color: Tema.fraco; horizontal-alignment: right; }
+        Rotulo { width: 54px; text: "Rating"; font-size: 12px; color: Tema.fraco; horizontal-alignment: right; }
+    }
+    for j[i] in t.jogadores: Entrada { ordem: i + 2; salto: 6px; Rectangle {
+        property <color> fg: j.eu ? Tema.fundo : Tema.texto;
+        height: Tema.compacto ? 34px : 40px; border-radius: 10px; background: j.eu ? Tema.texto : Tema.painel;
+        HorizontalLayout {
+            padding-left: 16px; padding-right: 16px; spacing: 6px;
+            VerticalLayout { alignment: center; Retrato { q: j.quem; } }
+            Rectangle { width: 2px; }
+            Text { text: j.nick; font-size: 14px; font-weight: j.eu ? 700 : 500; color: fg; vertical-alignment: center; overflow: elide; min-width: 40px; }
+            Selos { q: j.quem; curto: true; cor: fg; fundo: j.eu ? Tema.texto : Tema.painel; }
+            Rectangle { horizontal-stretch: 1; }
+            for v in [j.mata, j.morre, j.assiste, j.adr, j.hs]: Celula { largura: root.cel; text: v; font-size: 14px; font-weight: j.eu ? 700 : 500; color: fg; }
+            Text { width: 54px; text: j.rating; font-size: 14px; font-weight: 800; color: fg; horizontal-alignment: right; vertical-alignment: center; }
+        }
+    } }
+}
+
+/// Raio-x da partida: o tracejado é o normal da pessoa, a forma cheia é esta partida.
+component Raio inherits Rectangle {
+    width: 400px; height: 408px;
+    property <bool> foi: !Tema.anima; property <float> g: foi ? 1 : 0; property <float> ini;
+    animate g { duration: Tema.lento; delay: Tema.passo * 4; easing: Curva.chega; }
+    init => { root.ini = root.g; root.foi = true; }
+    property <int> v: Ponte.fc-raio-versao;
+    desenho := Rectangle {
+        y: 0px; width: 400px; height: 400px;
+        for r in [0.25, 0.5, 0.75, 1]: Path { width: 400px; height: 400px; viewbox-width: 400; viewbox-height: 400; stroke: Tema.realce.with-alpha(0.7); stroke-width: 1px; fill: transparent; commands: Ponte.fc-grade(r); }
+        Path { width: 400px; height: 400px; viewbox-width: 400; viewbox-height: 400; stroke: Tema.apoio; stroke-width: 1.5px; stroke-dash-array: [5px, 5px]; fill: transparent; commands: Ponte.fc-grade(0.55); }
+        Path { width: 400px; height: 400px; viewbox-width: 400; viewbox-height: 400; stroke: Tema.texto; stroke-width: 2.6px; stroke-line-join: round; fill: Tema.texto.with-alpha(0.13); commands: Ponte.fc-raio-forma(root.g, root.v); }
+        for e in Ponte.fc-raio: Rectangle {
+            property <string> dica: e.nome + ": " + (e.sem ? "sem dados nesta partida" : e.valor) + (e.normal != "" ? ". Seu normal: " + e.normal : "");
+            Rectangle { x: 200px + e.x * 150px * root.g - 5px; y: 200px + e.y * 150px * root.g - 5px; width: 10px; height: 10px; border-radius: 5px; background: e.sem ? Tema.fraco : e.ruim ? Tema.contra : Tema.texto; }
+            nome := VerticalLayout {
+                x: 200px + e.lx * 178px - self.width / 2; y: 200px + e.ly * 178px - self.height / 2; width: 100px; height: self.preferred-height;
+                Text { text: e.nome; font-size: 14px; font-weight: 600; color: e.ruim ? Tema.contra : Tema.texto; horizontal-alignment: center; }
+                Text { text: e.sem ? "—" : e.valor; font-size: 12px; color: Tema.apoio; horizontal-alignment: center; }
+            }
+            TouchArea { x: nome.x; y: nome.y; width: nome.width; height: nome.height; changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(dica, self.absolute-position.x + 50px, self.absolute-position.y + self.height); } else { Tema.tirar-dica(dica); } } }
+        }
+    }
+}
+
+component Lado inherits VerticalLayout {
+    in property <string> titulo;
+    in property <bool> boa;
+    in property <[ItemLeitura]> itens;
+    alignment: start; spacing: 14px;
+    Text { text: root.titulo; font-size: 17px; font-weight: 700; color: Tema.texto; }
+    if root.itens.length == 0: Nota { text: root.boa ? "Nada acima do seu normal desta vez." : "Nada abaixo do seu normal desta vez."; font-size: 13px; }
+    for x in root.itens: HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout { alignment: start; padding-top: 7px; Seta { sobe: root.boa; boa: root.boa; } }
+        VerticalLayout { horizontal-stretch: 1; spacing: 3px; Text { text: x.titulo; font-size: 14px; font-weight: 700; color: Tema.texto; wrap: word-wrap; } Text { text: x.texto; font-size: 13px; color: Tema.apoio; wrap: word-wrap; } }
+    }
+}
+
+component Numerao inherits VerticalLayout {
+    in property <string> valor; in property <string> nome;
+    spacing: 1px;
+    Conta { valor: root.valor; font-size: 32px; font-weight: 800; letter-spacing: -1px; color: Tema.nome == 2 ? Tema.texto : white; }
+    Text { text: root.nome; font-size: 13px; color: Tema.apoio; }
+}
+
+component Aberta inherits Rectangle {
+    in property <length> lado;
+    property <float> dpi: Ponte.mv-dpi;
+    property <length> larg: self.width;
+    property <bool> mudando;
+    property <length> util: Tema.util - 2 * lado;
+    property <bool> largo: util > 1000px;
+    function pedir() { Ponte.pedir-capa(1, round(self.width / 1px * self.dpi), round(290 * self.dpi)); }
+    init => { self.pedir(); }
+    changed larg => { self.mudando = false; self.mudando = true; }
+    Timer { interval: 160ms; running: root.mudando; triggered => { root.mudando = false; root.pedir(); } }
+    Rolagem {
+        topo: 0px; lado: 0px;
+        // ---- capa
+        Rectangle {
+            height: 290px;
+            Image { width: 100%; height: 100%; source: Ponte.fc-capa; image-fit: fill; opacity: self.source.width > 0 ? 1 : 0; animate opacity { duration: Tema.lento; easing: Curva.some; } }
+            VerticalLayout {
+                padding-left: root.lado; padding-right: root.lado; padding-top: 24px; padding-bottom: 24px;
+                HorizontalLayout {
+                    spacing: 8px; height: 44px;
+                    VerticalLayout { alignment: center; Elo { texto: "Partidas"; icone: "volta"; cor: Tema.texto; clicado => { Ponte.fc-fechar(); } } }
+                    Rectangle { }
+                    Botao { height: 44px; so-icone: true; icone: "volta"; texto: "Partida anterior"; ativo: Ponte.fc-jogo.tem-antes; clicado => { Ponte.fc-vizinha(1); } }
+                    Botao { height: 44px; so-icone: true; icone: "vai"; texto: "Próxima partida"; ativo: Ponte.fc-jogo.tem-depois; clicado => { Ponte.fc-vizinha(-1); } }
+                    Botao { height: 44px; icone: Ponte.fc-demo == 2 ? "play" : "baixa"; texto: Ponte.fc-demo == 2 ? "Assistir" : Ponte.fc-demo == 1 ? "Esperando a demo…" : "Baixar demo"; ativo: Ponte.fc-demo != 1; clicado => { Ponte.fc-baixar-demo(); } }
+                    Botao { height: 44px; texto: "Abrir na FACEIT"; clicado => { Ponte.abrir-link(Ponte.fc-jogo.link); } }
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 30px;
+                    VerticalLayout {
+                        alignment: end; spacing: 0px;
+                        Text { text: Ponte.fc-jogo.quando; font-size: 14px; color: Tema.texto; }
+                        Text { text: Ponte.fc-jogo.mapa; font-size: 56px; font-weight: 800; letter-spacing: -2.2px; color: Tema.texto; }
+                    }
+                    Rectangle { }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        VerticalLayout { alignment: end; Conta { valor: Ponte.fc-jogo.meus; font-family: "Onesn"; font-size: 96px; height: 116px; font-weight: 800; letter-spacing: -4px; color: Ponte.fc-jogo.venceu ? Tema.vitoria : Tema.derrota; vertical-alignment: bottom; } }
+                        VerticalLayout { alignment: end; padding-bottom: 8px; Text { text: Ponte.fc-jogo.deles; font-family: "Onesn"; font-size: 56px; height: 68px; font-weight: 800; letter-spacing: -2px; color: Tema.apoio; vertical-alignment: bottom; } }
+                    }
+                    Rectangle { }
+                    VerticalLayout { alignment: end; padding-bottom: 6px; HorizontalLayout {
+                        spacing: root.largo ? 32px : 22px;
+                        Numerao { valor: Ponte.fc-jogo.rating; nome: "Rating"; }
+                        for f in Ponte.fc-jogo.fatos: Numerao { valor: f.valor; nome: f.nome; }
+                    } }
+                }
+            }
+        }
+        VerticalLayout {
+            padding-left: root.lado; padding-right: root.lado; padding-top: 14px; spacing: 30px;
+            if Ponte.fc-mvp.tem: Entrada { ordem: 0; CartaoMvp { largo: root.largo; } }
+            // ---- raio-x e leitura
+            HorizontalLayout {
+                spacing: root.largo ? 48px : 26px;
+                Entrada { ordem: 1; width: 400px; VerticalLayout {
+                    alignment: start;
+                    Raio { }
+                    HorizontalLayout {
+                        alignment: center; spacing: 18px;
+                        HorizontalLayout { spacing: 8px; VerticalLayout { alignment: center; Rectangle { width: 16px; height: 2.6px; background: Tema.texto; } } Text { text: "Esta partida"; font-size: 13px; color: Tema.apoio; } }
+                        HorizontalLayout { spacing: 8px; VerticalLayout { alignment: center; HorizontalLayout { spacing: 3px; for k in 2: Rectangle { width: 6px; height: 2px; background: Tema.apoio; } } } Text { text: "Seu normal"; font-size: 13px; color: Tema.apoio; } }
+                    }
+                } }
+                Entrada { ordem: 2; horizontal-stretch: 1; VerticalLayout {
+                    alignment: start; spacing: 26px; padding-top: 24px;
+                    Text { text: Ponte.fc-jogo.resumo; font-size: 17px; color: Tema.texto; wrap: word-wrap; }
+                    if root.largo: HorizontalLayout {
+                        spacing: 34px;
+                        property <length> meio: (root.util - 400px - 48px - 34px) / 2;
+                        Lado { width: parent.meio; titulo: "O que foi bem"; boa: true; itens: Ponte.fc-jogo-bem; }
+                        Lado { width: parent.meio; titulo: "Dava para fazer melhor"; boa: false; itens: Ponte.fc-jogo-melhor; }
+                    }
+                    if !root.largo: VerticalLayout {
+                        spacing: 24px;
+                        Lado { titulo: "O que foi bem"; boa: true; itens: Ponte.fc-jogo-bem; }
+                        Lado { titulo: "Dava para fazer melhor"; boa: false; itens: Ponte.fc-jogo-melhor; }
+                    }
+                    if Ponte.fc-jogo.extras.length > 0: HorizontalLayout {
+                        alignment: start; spacing: root.largo ? 30px : 20px;
+                        for f in Ponte.fc-jogo.extras: VerticalLayout { spacing: 2px; Text { text: f.valor; font-size: 20px; font-weight: 800; color: Tema.texto; } Rotulo { text: f.nome; } }
+                    }
+                } }
+            }
+            // ---- a sala
+            if Ponte.fc-jogo-sala.length > 0: Entrada { ordem: 3; VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout { alignment: start; spacing: 10px; Titulo { text: "A sala, por rating"; } VerticalLayout { alignment: end; padding-bottom: 2px; Text { text: Ponte.fc-modelos[Ponte.fc-modelo] + ", estimado"; font-size: 13px; color: Tema.apoio; } } }
+                sala := HorizontalLayout {
+                    height: 226px; spacing: 10px;
+                    for j[i] in Ponte.fc-jogo-sala: Rectangle {
+                        horizontal-stretch: 1; min-width: 0px; preferred-width: 80px;
+                        property <bool> foi: !Tema.anima; property <float> g: foi ? 1 : 0; property <float> ini;
+                        animate g { duration: Tema.lento; delay: i * Tema.passo; easing: Curva.chega; }
+                        init => { self.ini = self.g; self.foi = true; }
+                        barra := Rectangle { y: parent.height - 66px - self.height; height: (parent.height - 92px) * j.parte * parent.g; border-radius: 10px; background: j.eu ? Tema.destaque : j.meu ? Tema.texto : Tema.realce; }
+                        Text { y: barra.y - 24px; text: j.rating; font-size: 14px; font-weight: 700; color: Tema.texto; }
+                        Retrato { x: (parent.width - self.width) / 2; y: parent.height - 55px; q: j.quem; }
+                        Text { y: parent.height - 20px; width: parent.width; text: j.nick; font-size: 13px; font-weight: j.eu ? 700 : 500; color: j.eu ? Tema.texto : Tema.apoio; overflow: elide; horizontal-alignment: center; }
+                    }
+                }
+            } }
+            // ---- placar
+            if Ponte.fc-jogo-times.length > 1 && root.largo: Entrada { ordem: 4; HorizontalLayout {
+                spacing: 24px;
+                Tabela { width: (root.util - 24px) / 2; t: Ponte.fc-jogo-times[0]; nome: Ponte.fc-jogo-times[0].nome; }
+                Tabela { width: (root.util - 24px) / 2; t: Ponte.fc-jogo-times[1]; nome: Ponte.fc-jogo-times[1].nome; }
+            } }
+            if !root.largo || Ponte.fc-jogo-times.length == 1: VerticalLayout { spacing: 20px; for t[i] in Ponte.fc-jogo-times: Entrada { ordem: 4 + i; Tabela { t: t; nome: t.nome; } } }
+            if Ponte.fc-jogo-times.length == 0: Entrada { ordem: 4; Cartao { HorizontalLayout {
+                padding: 20px; spacing: 14px;
+                Text { text: Ponte.fc-jogo-buscando ? "Buscando a tabela na FACEIT…" : Ponte.fc-jogo-erro != "" ? Ponte.fc-jogo-erro : "Sem a tabela desta partida."; font-size: 14px; color: Tema.apoio; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                if !Ponte.fc-jogo-buscando: Botao { texto: "Tentar de novo"; clicado => { Ponte.fc-abrir(Ponte.fc-jogo.id); } }
+            } } }
+            // ---- comparação
+            Entrada { ordem: 5; VerticalLayout {
+                HorizontalLayout {
+                    height: 34px; spacing: 16px;
+                    Text { text: "Esta partida e o seu normal"; font-size: 17px; font-weight: 700; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: "Sua média"; width: 72px; font-size: 12px; color: Tema.apoio; horizontal-alignment: right; vertical-alignment: center; }
+                    Text { text: "Sala"; width: 46px; font-size: 12px; color: Tema.fraco; horizontal-alignment: right; vertical-alignment: center; }
+                }
+                for m[i] in Ponte.fc-jogo-medidas: VerticalLayout { Divisa { } Trilho { m: m; ordem: i + 4; } }
+            } }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ página
+
+component Conectar inherits VerticalLayout {
+    HorizontalLayout { padding-left: Tema.margem; padding-top: 32px; padding-bottom: 18px; Cabeca { text: "FACEIT"; } }
+    Rolagem {
+        topo: 0px;
+        HorizontalLayout {
+            alignment: start;
+            Painel {
+                width: 520px;
+                VerticalLayout {
+                    padding: 26px; spacing: 14px; alignment: start;
+                    HorizontalLayout { alignment: start; spacing: 10px; Titulo { text: "Conecte com a sua chave"; font-size: 20px; } VerticalLayout { alignment: center; Ajuda { texto: "É gratuita. Fica cifrada neste PC e só é enviada para a FACEIT."; } } }
+                    Corpo { text: "1. Crie um app em developers.faceit.com\n2. Em API Keys, gere uma chave Server side\n3. Cole aqui"; color: Tema.apoio; }
+                    HorizontalLayout { alignment: start; Botao { texto: "Abrir developers.faceit.com"; clicado => { Ponte.abrir-link("https://developers.faceit.com/"); } } }
+                    Rectangle { height: 2px; }
+                    Campo { dica: "Chave da FACEIT"; segredo: true; valor <=> Ponte.fc-chave; }
+                    Campo { dica: "Nick (opcional)"; valor <=> Ponte.fc-nick-pedido; }
+                    HorizontalLayout { alignment: start; Botao { texto: Ponte.fc-estado == 1 ? "Conectando…" : "Conectar"; principal: true; ativo: Ponte.fc-estado != 1 && Ponte.internet; clicado => { Ponte.fc-conectar(); } } }
+                    if Ponte.fc-erro != "": Nota { text: Ponte.fc-erro; color: Tema.contra; wrap: word-wrap; }
+                    if !Ponte.internet: Nota { text: "A internet está desligada nas Opções."; color: Tema.contra; }
+                }
+            }
+        }
+    }
+}
+
+component CartaoConta inherits Rectangle {
+    in property <ItemConta> c;
+    height: 200px; border-radius: 18px; clip: true;
+    background: tc.has-hover ? Tema.relevo : Tema.painel;
+    animate background { duration: Tema.rapido; }
+    accessible-role: button; accessible-label: "Partidas de " + c.nome + " na FACEIT"; accessible-action-default => { Ponte.fc-pro-site(c.i); }
+    tc := TouchArea { mouse-cursor: pointer; clicked => { Ponte.fc-pro-site(c.i); } }
+    if !c.tem-foto: Icone { x: parent.width - 124px; y: 44px; nome: "mira"; tamanho: 104px; cor: Tema.realce; }
+    // Já vem no tamanho exato, encostada embaixo
+    if c.tem-foto: Image { x: parent.width - self.width + 6px; y: parent.height - self.height; height: 176px; width: 176px * c.foto.width / max(1, c.foto.height); source: c.foto; image-fit: fill; }
+    VerticalLayout {
+        x: 20px; width: parent.width - 40px; padding-top: 18px; padding-bottom: 18px;
+        Text { text: c.nome; font-size: 23px; font-weight: 800; letter-spacing: -0.6px; color: Tema.texto; }
+        Text { text: c.time; font-size: 13px; color: Tema.apoio; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout { alignment: start; spacing: 4px; Text { text: "Partidas"; font-size: 13px; font-weight: 700; color: tc.has-hover ? Tema.texto : Tema.apoio; vertical-alignment: center; animate color { duration: Tema.rapido; } } VerticalLayout { alignment: center; Icone { nome: "vai"; tamanho: 14px; cor: tc.has-hover ? Tema.texto : Tema.apoio; } } }
+    }
+}
+
+/// Os profissionais, com busca. O clique abre as partidas do jogador no site.
+component Contas inherits VerticalLayout {
+    in property <length> lado;
+    property <length> larg: (Tema.util - 2 * lado - 24px) / 3;
+    HorizontalLayout {
+        height: 72px; vertical-stretch: 0; padding-left: root.lado; padding-right: root.lado; spacing: 12px;
+        Text { text: "Partidas dos pros"; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: Tema.texto; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Ajuda { texto: "Abre a página de partidas do jogador na FACEIT. Lá, abra uma partida e baixe a demo. A FACEIT guarda cada demo por 30 dias."; } }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; Campo { width: 240px; dica: "Buscar pro ou time"; valor <=> Ponte.fc-contas-busca; editado(t) => { Ponte.fc-contas-filtrar(); } aceito(t) => { if (Ponte.fc-contas.length == 1) { Ponte.fc-pro-site(Ponte.fc-contas[0].i); } } } }
+    }
+    Rolagem {
+        topo: 4px; lado: root.lado;
+        VerticalLayout {
+            spacing: 12px;
+            for l in ceil(Ponte.fc-contas.length / 3): HorizontalLayout {
+                alignment: start; spacing: 12px;
+                for c in min(3, Ponte.fc-contas.length - l * 3): Entrada { ordem: l * 3 + c; width: root.larg; CartaoConta { c: Ponte.fc-contas[l * 3 + c]; } }
+            }
+            if Ponte.fc-contas.length == 0: Text { text: "Nenhum pro com esse nome na lista."; font-size: 14px; color: Tema.apoio; }
+        }
+    }
+}
+
+component Topo inherits Rectangle {
+    in-out property <int> aba;
+    in property <length> lado;
+    in property <bool> buscando;
+    property <bool> procura;
+    height: 64px; vertical-stretch: 0;
+    if root.buscando: Rectangle {
+        y: parent.height - 2px; height: 2px; clip: true;
+        Rectangle { width: Tema.anima ? parent.width * 0.3 : parent.width; background: Tema.destaque; x: Tema.anima ? parent.width * (mod(animation-tick(), 1300ms) / 1300ms * 1.3 - 0.3) : 0px; }
+    }
+    // O traço desliza até a aba aberta
+    property <length> tx; property <length> tl;
+    Rectangle { x: root.tx; width: root.tl; y: parent.height - 3px; height: 2px; border-radius: 1px; background: Tema.destaque; animate x, width { duration: Tema.medio; easing: Curva.anda; } }
+    HorizontalLayout {
+        padding-left: root.lado; padding-right: root.lado; spacing: 26px;
+        for t[i] in ["Visão geral", "Partidas", "Mira", "Mapas", "Comparar", "Pros"]: ab := Rectangle {
+            property <bool> atual: root.aba == i;
+            width: r.preferred-width;
+            function marcar() { if (self.atual) { root.tx = self.x; root.tl = self.width; } }
+            init => { self.marcar(); }
+            changed atual => { self.marcar(); }
+            changed x => { self.marcar(); }
+            changed width => { self.marcar(); }
+            accessible-role: tab; accessible-label: t; accessible-item-selected: atual;
+            accessible-action-default => { root.aba = i; Ponte.fc-fechar(); }
+            r := Text { text: t; font-size: 14px; font-weight: ab.atual ? 700 : 500; color: ab.atual || ta.has-hover ? Tema.texto : Tema.apoio; animate color { duration: Tema.rapido; } }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.aba = i; Ponte.fc-fechar(); } }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.aba != 5: VerticalLayout { alignment: center; Seletor { limpo: true; itens: Ponte.fc-tempos; atual: Ponte.fc-tempo; escolher(i) => { Ponte.fc-filtrar(2, i); } } }
+        VerticalLayout {
+            alignment: center;
+            caixa := Rectangle {
+                width: root.procura ? 210px : 36px; height: 36px; border-radius: 10px; clip: true;
+                background: root.procura || tl2.has-hover ? Tema.relevo : Tema.relevo.with-alpha(0);
+                animate width { duration: Tema.medio; easing: Curva.anda; }
+                animate background { duration: Tema.rapido; }
+                accessible-role: button; accessible-label: "Buscar jogador"; accessible-action-default => { root.procura = true; }
+                if root.procura: Campo { x: 0; width: 210px; recuo: 36px; dica: "Buscar jogador"; valor <=> Ponte.fc-busca; foco: true; aceito(t) => { root.aba = 4; Ponte.fc-fechar(); Ponte.fc-procurar(t); root.procura = false; } saiu => { if (Ponte.fc-busca == "") { root.procura = false; } } }
+                Icone { x: 9px; y: 9px; nome: "lupa"; tamanho: 18px; cor: tl2.has-hover || root.procura ? Tema.texto : Tema.apoio; }
+                tl2 := TouchArea { width: 36px; x: 0; mouse-cursor: pointer; clicked => { root.procura = !root.procura; } }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            perfil := Rectangle {
+                width: 36px; height: 36px; border-radius: 18px; border-width: 2px; border-color: pf.has-hover ? Tema.apoio : Tema.apoio.with-alpha(0);
+                animate border-color { duration: Tema.rapido; }
+                accessible-role: button; accessible-label: Ponte.fc-nick; accessible-action-default => { menu.show(); }
+                Foto { lado: 30px; }
+                pf := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+                menu := PopupWindow {
+                    x: perfil.width - 210px; y: perfil.height + 6px; width: 210px; height: 142px;
+                    Entrada { salto: -6px; Rectangle {
+                        background: Tema.painel; border-radius: 12px; border-width: 1px; border-color: Tema.realce;
+                        VerticalLayout {
+                            padding: 8px; spacing: 4px;
+                            VerticalLayout { padding: 8px; padding-top: 4px; spacing: 1px; Text { text: Ponte.fc-nick; font-size: 14px; font-weight: 700; color: Tema.texto; overflow: elide; } Nota { text: Ponte.fc-lido; } }
+                            Botao { texto: "Atualizar"; discreto: true; ativo: Ponte.fc-estado == 2; clicado => { Ponte.fc-atualizar(true); } }
+                            Botao { texto: "Desconectar"; discreto: true; ativo: Ponte.fc-estado == 2; clicado => { Ponte.fc-esquecer(); } }
+                        }
+                    } }
+                }
+            }
+        }
+    }
+}
+
+export component PaginaFaceit inherits Rectangle {
+    in-out property <int> aba;
+    // Trocar de aba faz o conteúdo entrar do lado para onde a pessoa foi
+    property <int> aba-agora: aba; property <int> antes; property <length> vem;
+    changed aba-agora => { root.vem = root.aba > root.antes ? 20px : -20px; root.antes = root.aba; if (root.aba == 5) { Ponte.fc-contas-abrir(); } }
+    init => { root.antes = root.aba; if (root.aba == 5) { Ponte.fc-contas-abrir(); } }
+    property <length> lado: max(40px, (self.width - 1160px) / 2);
+    property <bool> buscando: Ponte.fc-estado == 1 || Ponte.fc-rival-buscando || Ponte.fc-jogo-buscando;
+    property <bool> lista: !Ponte.fc-aberta && !Ponte.fc-vazio;
+    property <int> ponto: 0;
+    property <bool> mais-pontos; property <bool> mais-cards;
+    property <length> cartao: (root.width - 2 * lado - 232px - 44px - 24px) / 3;
+    if Ponte.fc-elo == "": Conectar { }
+    if Ponte.fc-elo != "": Rectangle {
+        clip: true;
+        Image { x: parent.width - self.width + 30px; y: 72px; width: 470px; height: 537px; source: @image-url("contorno.png"); colorize: Tema.nome == 2 ? #00000030 : #00000000; opacity: root.aba != 0 || Ponte.fc-aberta ? 0 : 1; animate opacity { duration: Tema.medio; } }
+        VerticalLayout {
+            if !Ponte.fc-aberta: Topo { aba <=> root.aba; lado: root.lado; buscando: root.buscando; }
+            if !Ponte.fc-aberta && root.aba != 5: HorizontalLayout {
+                height: 62px; vertical-stretch: 0; padding-left: root.lado; padding-right: root.lado; padding-top: 10px; spacing: 14px;
+                Text { text: Ponte.fc-nick; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: Tema.texto; vertical-alignment: center; }
+                Text {
+                    text: Ponte.fc-sub; font-size: 14px; color: Tema.apoio; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+                    TouchArea { changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(Ponte.fc-falta, self.absolute-position.x + 60px, self.absolute-position.y + 40px); } else { Tema.tirar-dica(Ponte.fc-falta); } } }
+                }
+                if Ponte.fc-modos.length > 2: VerticalLayout { alignment: center; Seletor { limpo: true; itens: Ponte.fc-modos; atual: Ponte.fc-modo; escolher(i) => { Ponte.fc-filtrar(0, i); } } }
+                VerticalLayout { alignment: center; Seletor { limpo: true; itens: Ponte.fc-nomes-mapas; atual: Ponte.fc-mapa; escolher(i) => { Ponte.fc-filtrar(1, i); } } }
+            }
+            if Ponte.fc-erro != "": HorizontalLayout { padding-left: root.lado; padding-bottom: 10px; Nota { text: Ponte.fc-erro; color: Tema.contra; } }
+            if Ponte.fc-vazio && !Ponte.fc-aberta && root.aba != 5: VerticalLayout { alignment: center; vertical-stretch: 1; spacing: 12px; Text { text: "Nenhuma partida com esses filtros"; font-size: 15px; color: Tema.apoio; horizontal-alignment: center; } HorizontalLayout { alignment: center; Botao { texto: "Limpar filtros"; clicado => { Ponte.fc-filtrar(0, 0); Ponte.fc-filtrar(1, 0); Ponte.fc-filtrar(2, 0); } } } }
+
+            if Ponte.fc-aberta: Entrada { salto: 0px; desvio: 0px; vertical-stretch: 1; Aberta { lado: root.lado; } }
+
+            // ---- Pros
+            if !Ponte.fc-aberta && root.aba == 5: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Contas { lado: root.lado; } }
+
+            // ---- Visão geral
+            if root.lista && root.aba == 0: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+                topo: 14px; lado: root.lado;
+                VerticalLayout {
+                    spacing: 34px;
+                    HorizontalLayout {
+                        spacing: 44px;
+                        Entrada { width: 232px; VerticalLayout {
+                            alignment: space-between;
+                            VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout { height: 22px; alignment: start; spacing: 7px; Rotulo { text: "Rating " + Ponte.fc-modelos[Ponte.fc-modelo] + ", estimado"; } VerticalLayout { alignment: center; Ajuda { texto: Ponte.fc-modelo-dica; } } }
+                                Conta { valor: Ponte.fc-rating; font-family: "Onesn"; font-size: 88px; font-weight: 800; letter-spacing: -4px; color: Tema.destaque; }
+                                Text { text: Ponte.fc-faixa; font-size: 18px; font-weight: 700; color: Tema.texto; }
+                                Rotulo { text: Ponte.fc-rating-dez; }
+                                Rectangle { height: 8px; }
+                                HorizontalLayout { alignment: start; Segmento { itens: Ponte.fc-modelos; atual: Ponte.fc-modelo; largura-min: 84px; escolher(i) => { Ponte.fc-por-modelo(i); } } }
+                            }
+                            VerticalLayout {
+                                spacing: 9px;
+                                HorizontalLayout { Rotulo { text: "Vitórias"; horizontal-stretch: 1; } Conta { valor: Ponte.fc-vitorias; font-size: 14px; font-weight: 700; color: Tema.texto; } }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    for j in Ponte.fc-forma: Quadradinho {
+                                        horizontal-stretch: 1; max-width: 18px; height: 17px; venceu: j.venceu; opacity: fj.has-hover ? 0.7 : 1; animate opacity { duration: Tema.rapido; }
+                                        fj := TouchArea { mouse-cursor: pointer; clicked => { Tema.tirar-dica(j.titulo); Ponte.fc-abrir(j.id); } changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(j.titulo, self.absolute-position.x + self.width / 2, self.absolute-position.y + 20px); } else { Tema.tirar-dica(j.titulo); } } }
+                                    }
+                                }
+                            }
+                        } }
+                        VerticalLayout {
+                            horizontal-stretch: 1; spacing: 12px; alignment: start;
+                            for l in 2: HorizontalLayout { spacing: 12px; for c in 3: Entrada { ordem: l * 3 + c; width: root.cartao; Metrica { m: Ponte.fc-cards[l * 3 + c]; ordem: l * 3 + c; } } }
+                            Gaveta {
+                                aberta: root.mais-cards; alt: 320px;
+                                if root.mais-cards: VerticalLayout { spacing: 12px; alignment: start; for l in 2: HorizontalLayout { spacing: 12px; for c in 3: Metrica { width: root.cartao; m: Ponte.fc-cards[6 + l * 3 + c]; ordem: l * 3 + c; } } }
+                            }
+                            HorizontalLayout { alignment: end; Elo { texto: root.mais-cards ? "Menos números" : "Mais números"; clicado => { root.mais-cards = !root.mais-cards; } } }
+                        }
+                    }
+                    // Treino escolhido
+                    if Ponte.fc-foco.titulo != "": Entrada { ordem: 4; Cartao { HorizontalLayout {
+                        padding: 20px; padding-left: 22px; spacing: 28px;
+                        VerticalLayout {
+                            horizontal-stretch: 1; alignment: center; spacing: 4px;
+                            Text { text: "Em treino"; font-size: 13px; font-weight: 700; color: Tema.destaque; }
+                            Text { text: Ponte.fc-foco.titulo; font-size: 18px; font-weight: 700; color: Tema.texto; overflow: elide; }
+                            Text { text: Ponte.fc-foco.nota; font-size: 13px; color: Tema.apoio; wrap: word-wrap; }
+                        }
+                        if Ponte.fc-foco.antes != "": VerticalLayout {
+                            width: 300px; alignment: center; spacing: 9px;
+                            HorizontalLayout { Rotulo { text: Ponte.fc-foco.antes; horizontal-stretch: 1; } Text { text: Ponte.fc-foco.agora; font-size: 15px; font-weight: 800; color: Ponte.fc-foco.melhorou ? Tema.vitoria : Tema.texto; horizontal-stretch: 1; horizontal-alignment: center; } Rotulo { text: "meta " + Ponte.fc-foco.alvo; horizontal-stretch: 1; horizontal-alignment: right; } }
+                            Barra { height: 6px; parte: Ponte.fc-foco.parte; cor: Ponte.fc-foco.melhorou ? Tema.vitoria : Tema.texto; }
+                        }
+                        VerticalLayout { alignment: center; Botao { texto: Ponte.fc-foco.chegou ? "Concluir" : "Parar"; principal: Ponte.fc-foco.chegou; clicado => { Ponte.fc-treinar(""); } } }
+                    } } }
+                    // O que melhorar
+                    VerticalLayout {
+                        spacing: 8px;
+                        Secao {
+                            texto: "O que melhorar"; dica: "Vem da comparação entre as suas vitórias e derrotas e com os outros nove da sala. Diferença que pode ser sorte fica de fora.";
+                            VerticalLayout { alignment: center; Segmento { itens: ["Últimas 10", "Tudo"]; atual: Ponte.fc-escopo; escolher(i) => { root.ponto = 0; Ponte.fc-por-escopo(i); } } }
+                        }
+                        if Ponte.fc-pontos.length == 0: Nota { text: "Jogue ao menos 3 partidas."; font-size: 13px; }
+                        for l in (root.mais-pontos ? ceil(Ponte.fc-pontos.length / 3) : min(1, Ponte.fc-pontos.length)): VerticalLayout {
+                            property <int> meu: root.ponto >= l * 3 && root.ponto < l * 3 + 3 ? root.ponto : -1;
+                            HorizontalLayout {
+                                spacing: 22px;
+                                for c in 3: Entrada {
+                                    property <int> i: l * 3 + c;
+                                    ordem: 3 + c; horizontal-stretch: 1; preferred-width: 100px;
+                                    if i < Ponte.fc-pontos.length: Ponto { p: Ponte.fc-pontos[i]; n: i + 1; aberto: root.ponto == i; clicado => { root.ponto = root.ponto == i ? -1 : i; } }
+                                }
+                            }
+                            Gaveta {
+                                property <int> mostra;
+                                property <int> m: meu; changed m => { if (self.m >= 0) { self.mostra = self.m; } }
+                                init => { if (self.m >= 0) { self.mostra = self.m; } }
+                                property <ItemPonto> p: Ponte.fc-pontos[mostra];
+                                aberta: meu >= 0 && meu < Ponte.fc-pontos.length; alt: treino.preferred-height + 8px;
+                                Cartao { y: 0; height: treino.preferred-height; treino := HorizontalLayout {
+                                    padding: 20px; spacing: 30px;
+                                    VerticalLayout { horizontal-stretch: 3; preferred-width: 300px; spacing: 5px; alignment: start; Rotulo { text: "Treino"; } Text { text: p.dica; font-size: 14px; color: Tema.texto; wrap: word-wrap; } }
+                                    VerticalLayout { horizontal-stretch: 2; preferred-width: 200px; spacing: 5px; alignment: start; Rotulo { text: "Meta"; } Text { text: p.meta; font-size: 14px; color: Tema.texto; wrap: word-wrap; } }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 6px;
+                                        Botao { texto: p.treinando ? "Em treino" : "Treinar isto"; principal: !p.treinando; ativo: !p.treinando; clicado => { Ponte.fc-treinar(p.id); } }
+                                        Text { text: p.certeza; font-size: 12px; color: Tema.fraco; horizontal-alignment: center; }
+                                    }
+                                } }
+                            }
+                        }
+                        if Ponte.fc-pontos.length > 3: HorizontalLayout { alignment: start; Elo { texto: root.mais-pontos ? "Mostrar menos" : "Ver os " + Ponte.fc-pontos.length + " pontos"; clicado => { root.mais-pontos = !root.mais-pontos; } } }
+                    }
+                    // Partida a partida
+                    Entrada { ordem: 5; VerticalLayout {
+                        spacing: 6px;
+                        Secao {
+                            texto: Ponte.fc-medidas[Ponte.fc-medida] + " por partida"; dica: "Bolinha verde é vitória, vermelha é derrota. A linha cinza é a média das 10 anteriores. Clique numa partida para abrir.";
+                            VerticalLayout { alignment: center; Segmento { itens: Ponte.fc-medidas; atual: Ponte.fc-medida; escolher(i) => { Ponte.fc-por-medida(i); } } }
+                        }
+                        Curvas { }
+                    } }
+                    HorizontalLayout {
+                        spacing: 40px;
+                        for k in 2: VerticalLayout {
+                            width: (root.width - 2 * root.lado - 40px) / 2; alignment: start; spacing: 14px;
+                            Text { text: k == 0 ? "O que decide as suas partidas" : "Pontos fortes"; font-size: 17px; font-weight: 700; color: Tema.texto; }
+                            if (k == 0 ? Ponte.fc-pesam : Ponte.fc-fortes).length == 0: Nota { text: k == 0 ? "Nenhum número separa claramente vitória de derrota ainda." : "Jogue mais algumas partidas."; font-size: 13px; }
+                            for f in (k == 0 ? Ponte.fc-pesam : Ponte.fc-fortes): HorizontalLayout {
+                                spacing: 12px;
+                                VerticalLayout { alignment: start; padding-top: 7px; if k == 1: Seta { sobe: true; boa: true; } if k == 0: Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: Tema.texto; } }
+                                VerticalLayout { horizontal-stretch: 1; spacing: 3px; Text { text: f.titulo; font-size: 14px; font-weight: 700; color: Tema.texto; wrap: word-wrap; } Text { text: f.texto; font-size: 13px; color: Tema.apoio; wrap: word-wrap; } }
+                            }
+                        }
+                    }
+                }
+            } }
+
+            // ---- Partidas
+            if root.lista && root.aba == 1: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+                topo: 14px; lado: root.lado;
+                VerticalLayout {
+                    spacing: 26px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        for r[i] in Ponte.fc-recordes: Entrada { ordem: i; horizontal-stretch: 1; preferred-width: 100px; Cartao {
+                            vivo: rr.has-hover && r.id != "";
+                            rr := TouchArea { mouse-cursor: r.id != "" ? pointer : default; clicked => { if (r.id != "") { Ponte.fc-abrir(r.id); } } }
+                            VerticalLayout { padding: 18px; spacing: 3px; Rotulo { text: r.nome; overflow: elide; } Conta { valor: r.valor; font-size: 25px; font-weight: 800; letter-spacing: -0.6px; color: Tema.texto; } Nota { text: r.sub; font-size: 12px; overflow: elide; } }
+                        } }
+                    }
+                    VerticalLayout {
+                        HorizontalLayout {
+                            height: 32px; spacing: 10px;
+                            Rotulo { text: "Partida"; horizontal-stretch: 1; font-size: 12px; }
+                            for h in ["Placar", "K-D", "K/D", "ADR", "HS", "Na sala", "1% low", "Rating"]: Rotulo { width: 58px; text: h; font-size: 12px; horizontal-alignment: right; }
+                        }
+                        for j[i] in Ponte.fc-jogos: Entrada { ordem: i + 2; salto: 10px; VerticalLayout {
+                            Divisa { }
+                            Rectangle {
+                                height: Tema.compacto ? 40px : 48px;
+                                Rectangle { x: -12px; width: parent.width + 24px; border-radius: 10px; background: aj.has-hover ? Tema.relevo.with-alpha(0.7) : Tema.relevo.with-alpha(0); animate background { duration: Tema.rapido; } }
+                                accessible-role: button; accessible-label: j.mapa + " " + j.placar;
+                                accessible-action-default => { Ponte.fc-abrir(j.id); }
+                                aj := TouchArea { mouse-cursor: pointer; clicked => { Ponte.fc-abrir(j.id); } }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    VerticalLayout { alignment: center; Quadradinho { width: 12px; height: 12px; venceu: j.venceu; } }
+                                    Text { text: j.mapa; font-size: 14px; font-weight: 700; color: Tema.texto; width: 104px; overflow: elide; vertical-alignment: center; }
+                                    Nota { text: j.quando; horizontal-stretch: 1; overflow: elide; font-size: 13px; }
+                                    Celula { text: j.placar; font-weight: 700; color: j.venceu ? Tema.vitoria : Tema.derrota; }
+                                    Celula { text: j.numeros; } Celula { text: j.kd; } Celula { text: j.adr; } Celula { text: j.hs; } Celula { text: j.posicao; } Celula { text: j.fps; color: Tema.apoio; }
+                                    VerticalLayout { width: 58px; alignment: center; HorizontalLayout { alignment: end; Etiqueta { texto: j.rating; cor: j.tom > 0 ? Tema.vitoria : j.tom < 0 ? Tema.derrota : Tema.apoio; } } }
+                                }
+                            }
+                        } }
+                    }
+                }
+            } }
+
+            // ---- Mira
+            if root.lista && root.aba == 2: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+                topo: 14px; lado: root.lado;
+                VerticalLayout {
+                    spacing: 12px;
+                    for l in 3: HorizontalLayout { spacing: 12px; for c in 4: Entrada { ordem: l * 4 + c; horizontal-stretch: 1; preferred-width: 100px; Metrica { m: Ponte.fc-aim[l * 4 + c]; ordem: l * 4 + c; } } }
+                }
+            } }
+
+            // ---- Mapas
+            if root.lista && root.aba == 3: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+                topo: 14px; lado: root.lado;
+                VerticalLayout {
+                    spacing: 26px;
+                    if Ponte.fc-mapas-leitura != "": Entrada { Text { text: Ponte.fc-mapas-leitura; font-size: 17px; color: Tema.texto; wrap: word-wrap; } }
+                    VerticalLayout {
+                        HorizontalLayout {
+                            height: 32px; spacing: 14px;
+                            Rotulo { text: "Mapa"; width: 128px; font-size: 12px; }
+                            Rotulo { text: "Vitórias"; horizontal-stretch: 1; font-size: 12px; }
+                            for h in ["", "Partidas", "Rating", "K/D", "ADR"]: Rotulo { width: 62px; text: h; font-size: 12px; horizontal-alignment: right; }
+                            HorizontalLayout { width: 104px; alignment: end; spacing: 6px; Rotulo { text: "No veto"; font-size: 12px; } VerticalLayout { alignment: center; Ajuda { texto: "Compara cada mapa com todos os outros juntos, em vitórias e em rating, e desconta a quantidade de partidas. Com menos de 5 não dá conselho."; } } }
+                        }
+                        for s[i] in Ponte.fc-mapas: Entrada { ordem: i; salto: 10px; VerticalLayout {
+                            Divisa { }
+                            HorizontalLayout {
+                                height: 50px; spacing: 14px;
+                                Text { text: s.nome; font-size: 15px; font-weight: 700; color: Tema.texto; width: 128px; overflow: elide; vertical-alignment: center; }
+                                VerticalLayout { alignment: center; horizontal-stretch: 1; Barra { parte: s.parte; ordem: i; cor: s.nota == "Poucos dados" ? Tema.fraco : s.ruim ? Tema.derrota : Tema.texto; } }
+                                Celula { largura: 62px; text: s.vitorias; font-size: 15px; font-weight: 800; color: s.nota == "Poucos dados" ? Tema.apoio : s.ruim ? Tema.derrota : Tema.texto; }
+                                Celula { largura: 62px; text: s.n; } Celula { largura: 62px; text: s.rating; font-weight: 700; } Celula { largura: 62px; text: s.kd; } Celula { largura: 62px; text: s.adr; }
+                                HorizontalLayout { width: 104px; alignment: end; VerticalLayout { alignment: center; if s.nota != "": Etiqueta { larg: s.nota == "Poucos dados" ? 98px : 58px; texto: s.nota; cor: s.nota == "Jogue" ? Tema.vitoria : s.nota == "Vete" ? Tema.derrota : Tema.fraco; } } }
+                            }
+                        } }
+                    }
+                    Secao { texto: "Quando você joga"; dica: "Porcentagem de vitórias. Vermelho só quando a diferença dificilmente é sorte."; }
+                    HorizontalLayout { spacing: 12px; Entrada { ordem: 6; horizontal-stretch: 1; preferred-width: 200px; Padrao { titulo: "Partida do dia"; itens: Ponte.fc-ordem; } } Entrada { ordem: 7; horizontal-stretch: 1; preferred-width: 200px; Padrao { titulo: "Horário"; itens: Ponte.fc-horas; } } Entrada { ordem: 8; horizontal-stretch: 1; preferred-width: 200px; Padrao { titulo: "Semana"; itens: Ponte.fc-semana; } } }
+                    HorizontalLayout { spacing: 12px; Entrada { ordem: 9; horizontal-stretch: 1; preferred-width: 200px; Padrao { titulo: "Depois de um resultado"; itens: Ponte.fc-depois; } } Entrada { ordem: 10; horizontal-stretch: 1; preferred-width: 200px; Padrao { titulo: "Placar"; itens: Ponte.fc-placar; } } }
+                }
+            } }
+
+            // ---- Comparar
+            if root.lista && root.aba == 4: Entrada { salto: 0px; desvio: root.vem; vertical-stretch: 1; Rolagem {
+                topo: 14px; lado: root.lado;
+                VerticalLayout {
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Segmento { itens: ["Sala", "Vitórias e derrotas", Ponte.fc-rival != "" ? Ponte.fc-rival : "Jogador"]; atual: Ponte.fc-comparar-modo; escolher(i) => { Ponte.fc-por-comparar(i); } }
+                        Nota { text: Ponte.fc-comparar-nota; horizontal-stretch: 1; horizontal-alignment: right; overflow: elide; }
+                    }
+                    if Ponte.fc-comparar.length > 0: HorizontalLayout {
+                        height: 44px; spacing: 14px;
+                        Text { horizontal-stretch: 1; preferred-width: 100px; text: Ponte.fc-comparar-modo == 1 ? "Vitórias" : Ponte.fc-nick; font-size: 17px; font-weight: 800; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+                        Text { width: 200px; text: "vs"; font-size: 12px; color: Tema.fraco; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; preferred-width: 100px; text: Ponte.fc-comparar-modo == 0 ? "Média da sala" : Ponte.fc-comparar-modo == 1 ? "Derrotas" : Ponte.fc-rival; font-size: 17px; font-weight: 800; color: Tema.apoio; vertical-alignment: center; overflow: elide; }
+                    }
+                    for c[i] in Ponte.fc-comparar: Entrada { ordem: i; salto: 10px; VerticalLayout { Divisa { } Comparado { c: c; ordem: i; } } }
+                    if Ponte.fc-comparar-modo == 2 && Ponte.fc-rival-erro != "": Nota { text: Ponte.fc-rival-erro; color: Tema.contra; }
+                    if Ponte.fc-comparar.length == 0 && Ponte.fc-rival-erro == "": VerticalLayout {
+                        padding: 60px;
+                        Text { text: Ponte.fc-rival-buscando ? "Buscando…" : Ponte.fc-comparar-modo == 2 && Ponte.fc-rival == "" ? "Clique na lupa lá em cima, digite um nick e aperte Enter." : "Sem dados para comparar neste recorte."; font-size: 14px; color: Tema.apoio; horizontal-alignment: center; }
+                    }
+                }
+            } }
+        }
+    }
+}

@@ -1,0 +1,62 @@
+import "fontes/Onest.ttf";
+import "fontes/OnestNum.ttf"; // "Onesn": a mesma fonte com algarismos de largura natural, para números grandes
+
+// Preto, branco e um vermelho só. O vermelho sempre quer dizer "precisa de atenção";
+// o que está bom fica na cor do texto e não disputa o olhar.
+export global Tema {
+    in property <int> nome;            // 0 preto, 1 grafite, 2 claro
+    in property <bool> compacto;
+
+    out property <color> fundo:    nome == 2 ? #f3f3f3 : nome == 1 ? #17181a : #000000;
+    out property <color> lateral:  nome == 2 ? #ffffff : nome == 1 ? #1c1e20 : #0b0b0b;
+    out property <color> painel:   nome == 2 ? #ffffff : nome == 1 ? #202225 : #111111;
+    out property <color> relevo:   nome == 2 ? #ececec : nome == 1 ? #2b2e32 : #1e1e1e;
+    out property <color> realce:   nome == 2 ? #dadada : nome == 1 ? #3a3e43 : #303030;
+    out property <color> linha:    nome == 2 ? #e4e4e4 : nome == 1 ? #2d3034 : #222222;
+    out property <color> texto:    nome == 2 ? #111111 : #ffffff;
+    out property <color> apoio:    nome == 2 ? #595959 : #a6a6a6;
+    out property <color> fraco:    nome == 2 ? #707070 : #858585;
+    out property <color> favor:    texto;
+    out property <color> contra:   nome == 2 ? #d3221a : #ff453a;
+    out property <color> sobre-favor: nome == 2 ? #ffffff : #000000;
+
+    // Cor da marca. Verde e vermelho de resultado só aparecem em vitória, derrota e tendência.
+    out property <color> destaque: contra;
+    out property <color> vitoria:  nome == 2 ? #15803d : #3fcf74;
+    out property <color> derrota:  contra;
+
+    // Movimento, como numa página web: longo, começa rápido e assenta devagar. O deslocamento é
+    // sempre curto, porque quem faz a passagem é a transparência. 0 desliga tudo.
+    in-out property <int> movimento: 2;       // 0 nada, 1 rápido, 2 suave
+    out property <bool> anima: movimento > 0;
+    property <float> ritmo: movimento == 0 ? 0 : movimento == 1 ? 0.6 : 1;
+    out property <duration> rapido: 260ms * ritmo;
+    out property <duration> medio:  520ms * ritmo;
+    out property <duration> lento:  1300ms * ritmo;
+    out property <duration> passo:  38ms * ritmo;    // intervalo entre itens que entram em fila
+
+    // Lateral com os nomes das abas
+    in-out property <bool> nomes;
+
+    // Dica ao passar o mouse. Uma só na janela, desenhada pelo App.
+    in-out property <string> dica;
+    in-out property <length> dica-x;
+    in-out property <length> dica-y;
+    public function mostrar-dica(t: string, x: length, y: length) { root.dica-x = x; root.dica-y = y; root.dica = t; }
+    public function tirar-dica(t: string) { if (root.dica == t) { root.dica = ""; } }
+
+    // Em tela larga o conteúdo fica centralizado em vez de esticar.
+    in property <length> janela; in property <length> altura;
+    /// Espaço das páginas, sem a lateral
+    out property <length> util: janela - (nomes ? 216px : 72px);
+    out property <length> margem: max(40px, (janela - (nomes ? 216px : 72px) - 1160px) / 2);
+    out property <length> raio: 12px;
+    out property <length> linha-alt: compacto ? 44px : 58px;
+}
+
+// Duas curvas para o app inteiro: uma para o que chega, outra para o que muda de lugar.
+export global Curva {
+    out property <easing> chega: cubic-bezier(0.16, 1, 0.3, 1);
+    out property <easing> anda:  cubic-bezier(0.4, 0, 0.1, 1);
+    out property <easing> some:  cubic-bezier(0.4, 0, 0.6, 1);
+}

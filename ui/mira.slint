@@ -1,0 +1,188 @@
+import { Tema, Curva } from "tema.slint";
+import { Ponte, ItemControle } from "dados.slint";
+import { Titulo, Corpo, Nota, Botao, Chave, Segmento, Seletor, Painel, Cabeca, Ajuda, Entrada, Barrinha, Paleta, Gaveta, Divisa } from "pecas.slint";
+import { Rolagem } from "paginas.slint";
+
+component Controle inherits VerticalLayout {
+    in property <ItemControle> c;
+    if c.tipo == 0: Barrinha {
+        nome: c.nome; dica: c.dica; v: c.v; min: c.min; max: c.max; passo: c.passo; texto: c.texto;
+        cor: c.id == "cor-r" ? #ff5a4f : c.id == "cor-g" ? #46d67a : c.id == "cor-b" ? #5b8cff : Tema.texto;
+        mudar(v) => { Ponte.mv-mudar(c.id, v); }
+    }
+    if c.tipo == 1: HorizontalLayout {
+        height: 40px; spacing: 7px;
+        Text { text: c.nome; font-size: 13px; color: Tema.apoio; vertical-alignment: center; }
+        if c.dica != "": VerticalLayout { alignment: center; Ajuda { texto: c.dica; } }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; Chave { nome: c.nome; ligada: c.v > 0.5; trocar => { Ponte.mv-mudar(c.id, c.v > 0.5 ? 0 : 1); } } }
+    }
+    if c.tipo == 2: HorizontalLayout {
+        height: 46px; spacing: 10px;
+        HorizontalLayout { alignment: start; spacing: 7px; Text { text: c.nome; font-size: 13px; color: Tema.apoio; vertical-alignment: center; } if c.dica != "": VerticalLayout { alignment: center; Ajuda { texto: c.dica; } } }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            if c.itens.length <= 3: Segmento { itens: c.itens; atual: c.v; escolher(i) => { Ponte.mv-mudar(c.id, i); } }
+            if c.itens.length > 3: Seletor { denso: true; width: 196px; itens: c.itens; atual: c.v; escolher(i) => { Ponte.mv-mudar(c.id, i); } }
+        }
+    }
+    if c.tipo == 3: Paleta { nome: c.nome; dica: c.dica; cores: c.cores; atual: c.v; escolher(i) => { Ponte.mv-mudar(c.id, i); } }
+}
+
+/// Coluna de controles de uma parte: mira, HUD ou arma.
+component Grupo inherits VerticalLayout {
+    in property <string> nome; in property <[ItemControle]> itens;
+    alignment: start; horizontal-stretch: 1;
+    Text { text: root.nome; font-size: 16px; font-weight: 700; color: Tema.texto; height: 30px; }
+    for c in root.itens: Controle { c: c; }
+}
+
+/// Liga e desliga algo na prévia. Claro quando está à mostra.
+component Marca inherits Rectangle {
+    in property <string> nome; in property <bool> ligada;
+    callback trocar;
+    height: 40px; border-radius: 12px; min-width: 60px;
+    background: ligada ? (tk.has-hover ? Tema.texto.with-alpha(0.86) : Tema.texto) : tk.has-hover ? Tema.realce : Tema.relevo; animate background { duration: Tema.rapido; easing: Curva.some; }
+    accessible-role: button; accessible-label: nome; accessible-checkable: true; accessible-checked: ligada; accessible-action-default => { root.trocar(); }
+    tk := TouchArea { mouse-cursor: pointer; clicked => { root.trocar(); } }
+    Text { text: root.nome; font-size: 13px; font-weight: 600; color: root.ligada ? Tema.fundo : Tema.texto; animate color { duration: Tema.rapido; } }
+}
+
+export component PaginaMira inherits Rectangle {
+    property <float> dpi: Ponte.mv-dpi;
+    property <length> borda: 28px;
+    // A prévia tem sempre a forma do monitor; cresce até sobrar lugar para os controles.
+    property <length> cabe: Tema.util - 2 * borda - tira - direita - 32px;
+    property <length> tira: 122px; property <length> direita: 204px;
+    property <length> pl: min(cabe, max(460px, (Tema.altura - borda - 262px) * 16 / 9));
+    property <length> pa: pl * 0.5625;
+    VerticalLayout {
+    HorizontalLayout {
+        vertical-stretch: 1; padding: root.borda; padding-right: 8px; padding-bottom: 0px; spacing: 16px; alignment: center;
+        // ---- mapas
+        Rolagem {
+            width: root.tira; topo: 0px; lado: 3px;
+            VerticalLayout {
+                spacing: 8px; padding-top: 3px;
+                for m[i] in Ponte.mv-mapas: Entrada { ordem: i; Rectangle {
+                    property <bool> atual: i == Ponte.mv-mapa;
+                    height: 76px; border-radius: 12px;
+                    accessible-role: button; accessible-label: m.nome; accessible-action-default => { Ponte.mv-por-mapa(i); }
+                    Rectangle { border-radius: 12px; clip: true; background: #1b1d20; Image { width: 100%; height: 100%; source: m.centro; image-fit: fill; image-rendering: pixelated; } Rectangle { y: parent.height - 26px; height: 26px; background: #000000b8; } }
+                    Rectangle { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 15px; border-width: 3px; border-color: atual ? Tema.texto : ta.has-hover ? Tema.texto.with-alpha(0.4) : Tema.texto.with-alpha(0); animate border-color { duration: Tema.rapido; easing: Curva.some; } }
+                    ta := TouchArea { mouse-cursor: pointer; clicked => { Ponte.mv-por-mapa(i); } }
+                    HorizontalLayout {
+                        y: parent.height - 26px; height: 26px; padding-left: 9px; padding-right: 9px;
+                        Text { text: m.nome; font-size: 12px; font-weight: 700; color: white; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        // Quanto a cor da mira se destaca ali
+                        ct := Rectangle {
+                            property <string> dica: "Contraste da cor: " + round(m.contraste * 100) + "%";
+                            width: 23px;
+                            for k in 3: Rectangle { x: k * 8px; width: 6px; height: 4px; border-radius: 2px; background: k == 0 || m.contraste > k * 0.17 + 0.33 ? (m.contraste <= 0.5 ? #ff453a : white) : #ffffff50; animate background { duration: Tema.medio; } }
+                            TouchArea { mouse-cursor: pointer; clicked => { Ponte.mv-por-mapa(i); } changed has-hover => { if (self.has-hover) { Tema.mostrar-dica(ct.dica, self.absolute-position.x + 13px, self.absolute-position.y + 22px); } else { Tema.tirar-dica(ct.dica); } } }
+                        }
+                    }
+                } }
+            }
+        }
+        Rolagem {
+            width: root.pl + root.direita + 36px; topo: 0px; lado: 0px;
+            VerticalLayout {
+                spacing: 20px; padding-right: 20px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    // ---- prévia
+                    Entrada { ordem: 1; width: root.pl; height: root.pa; vista := Rectangle {
+                        // Pixels da tela por pixel do monitor. A troca aproxima aos poucos.
+                        property <float> lf: floor(self.width / 1px * root.dpi);
+                        property <float> af: floor(self.height / 1px * root.dpi);
+                        property <float> zoom: Ponte.mv-modo == 0 ? lf / Ponte.mv-monitor-l : Ponte.mv-modo == 1 ? 1 : 4;
+                        property <int> modo: Ponte.mv-modo;
+                        property <float> k: zoom;
+                        property <bool> aproxima;
+                        animate k { duration: aproxima ? Tema.medio * 1.4 : 0ms; easing: Curva.anda; }
+                        changed modo => { vista.aproxima = true; }
+                        Timer { interval: 900ms; running: vista.aproxima; triggered => { vista.aproxima = false; } }
+                        function pedir() { if (self.lf > 8) { Ponte.mv-ver(self.lf, self.af, self.k); } }
+                        init => { self.pedir(); }
+                        changed lf => { self.pedir(); }
+                        changed af => { self.pedir(); }
+                        changed k => { self.pedir(); }
+                        background: #0b0b0b; border-radius: 20px; clip: true;
+                        Image { width: 100%; height: 100%; source: Ponte.mv-quadro; image-fit: fill; image-rendering: pixelated; }
+                        // Mapa novo entra por baixo do antigo
+                        Image {
+                            property <int> troca: Ponte.mv-troca; property <bool> velha;
+                            changed troca => { self.velha = Tema.anima; }
+                            Timer { interval: 20ms; running: velha; triggered => { velha = false; } }
+                            width: 100%; height: 100%; source: Ponte.mv-antes; image-fit: fill; image-rendering: pixelated;
+                            opacity: velha ? 1 : 0; visible: self.opacity > 0;
+                            animate opacity { duration: velha ? 0ms : Tema.medio * 1.5; easing: Curva.some; }
+                        }
+                        if Ponte.mv-estado != "": Rectangle { background: #000000b0; Text { text: Ponte.mv-estado; color: white; font-size: 14px; } }
+                    } }
+                    // ---- ao lado da prévia
+                    Entrada { ordem: 2; width: root.direita; height: root.pa; VerticalLayout {
+                        spacing: 8px;
+                        vidro := Rectangle {
+                            property <length> lado: min(root.direita, root.pa - 330px);
+                            property <float> ml: floor(116px / 1px * root.dpi); property <float> ma: floor(76px / 1px * root.dpi);
+                            function pedir() { Ponte.mv-pequenas(max(0, floor(root.direita / 1px * root.dpi)), max(0, floor(self.lado / 1px * root.dpi)), self.ml, self.ma); }
+                            height: max(0px, lado); visible: lado > 60px; border-radius: 16px; clip: true; background: #1b1d20;
+                            Image { width: 100%; height: 100%; source: Ponte.mv-lupa; image-fit: fill; image-rendering: pixelated; }
+                            Rectangle { x: 9px; y: parent.height - 28px; width: 28px; height: 19px; border-radius: 6px; background: #000000a0; Text { text: "8×"; color: white; font-size: 11px; font-weight: 700; } }
+                            property <length> l2: lado; property <float> d2: root.dpi;
+                            init => { self.pedir(); }
+                            changed l2 => { self.pedir(); }
+                            changed d2 => { self.pedir(); }
+                        }
+                        Seletor { itens: Ponte.mv-fontes; atual: Ponte.mv-fonte; escolher(i) => { Ponte.mv-por-fonte(i); } }
+                        Seletor { itens: Ponte.mv-telas; atual: Ponte.mv-tela; escolher(i) => { Ponte.mv-por-tela(i); } }
+                        if Ponte.mv-4por3: Segmento { itens: ["Esticada", "Barras"]; atual: Ponte.mv-esticado ? 0 : 1; largura-min: 96px; escolher(i) => { Ponte.mv-por-esticado(i == 0); } }
+                        Segmento { itens: ["Inteira", "Real", "4×"]; atual: Ponte.mv-modo; largura-min: 56px; escolher(i) => { Ponte.mv-modo = i; } }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Marca { horizontal-stretch: 3; nome: "Inimigo"; ligada: Ponte.mv-inimigo; trocar => { Ponte.mv-mostrar("inimigo"); } }
+                            Marca { horizontal-stretch: 2; min-width: 50px; nome: "Arma"; ligada: Ponte.mv-arma; trocar => { Ponte.mv-mostrar("arma"); } }
+                            Marca { horizontal-stretch: 2; min-width: 48px; nome: "HUD"; ligada: Ponte.mv-hud; trocar => { Ponte.mv-mostrar("hud"); } }
+                        }
+                        if Ponte.mv-areas > 1: Botao { discreto: true; texto: "Outro lugar do mapa"; clicado => { Ponte.mv-outra-area(); } }
+                        Rectangle { vertical-stretch: 1; }
+                    } }
+                }
+                // ---- controles
+                if Tema.util < 1060px: HorizontalLayout {
+                    spacing: 32px;
+                    property <length> um: (root.pl + root.direita + 16px - 32px) / 2;
+                    Entrada { ordem: 3; width: parent.um; VerticalLayout { alignment: start; spacing: 12px; Grupo { nome: "Mira"; itens: Ponte.mv-c-mira; } Botao { texto: "Copiar código da mira"; clicado => { Ponte.copiar(Ponte.mv-codigo); } } } }
+                    Entrada { ordem: 4; width: parent.um; VerticalLayout { alignment: start; spacing: 18px; Grupo { nome: "Arma"; itens: Ponte.mv-c-arma; } Grupo { nome: "HUD e radar"; itens: Ponte.mv-c-hud; } } }
+                }
+                if Tema.util >= 1060px: HorizontalLayout {
+                    spacing: 32px;
+                    Entrada { ordem: 3; horizontal-stretch: 1; preferred-width: 100px; Grupo { nome: "Mira"; itens: Ponte.mv-c-mira; } }
+                    Entrada { ordem: 4; horizontal-stretch: 1; preferred-width: 100px; Grupo { nome: "HUD e radar"; itens: Ponte.mv-c-hud; } }
+                    Entrada { ordem: 5; horizontal-stretch: 1; preferred-width: 100px; VerticalLayout {
+                        alignment: start; spacing: 12px;
+                        Grupo { nome: "Arma"; itens: Ponte.mv-c-arma; }
+                        Botao { texto: "Copiar código da mira"; clicado => { Ponte.copiar(Ponte.mv-codigo); } }
+                    } }
+                }
+            }
+        }
+    }
+    // Sempre à vista enquanto houver o que salvar
+    Gaveta {
+        aberta: Ponte.mv-mudou; alt: 68px;
+        Rectangle { background: Tema.painel; }
+        Divisa { y: 0; }
+        HorizontalLayout {
+            padding-left: root.borda; padding-right: root.borda; padding-top: 14px; padding-bottom: 14px; spacing: 10px;
+            Text { text: "Só na prévia por enquanto. Salvar pede o CS2 fechado; os comandos valem com ele aberto."; font-size: 14px; color: Tema.apoio; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+            Botao { texto: "Desfazer"; discreto: true; clicado => { Ponte.mv-desfazer(); } }
+            Botao { texto: "Copiar comandos"; clicado => { Ponte.mv-comandos(); } }
+            Botao { texto: Ponte.em-jogo ? "Feche o CS2 para salvar" : "Salvar no CS2"; principal: true; ativo: !Ponte.em-jogo && Ponte.tem-cs2; clicado => { Ponte.mv-salvar(); } }
+        }
+    }
+    }
+}
