@@ -2,7 +2,7 @@
 
 A licença MIT deste repositório vale só para o código do tab. Ela não cobre:
 
-- **Fotos dos jogadores:** © HLTV.org. Não estão neste repositório nem no executável: o app carrega cada uma do endereço original, em `src/contas.rs`, e não guarda cópia.
+- **Fotos dos jogadores:** © HLTV.org. O app carrega cada uma do endereço original, em `src/contas.rs`, e não guarda cópia. No repositório, elas aparecem só no print `docs/pros-faceit.png`.
 - **Arma, HUD, personagens e cenários** (`ui/ak.png`, `ui/hud.png`, `ui/boneco.png`, `ui/cenarios.png`) e as imagens do CS2 nos prints de `docs/`: © Valve Corporation.
 - **Nome e marca da FACEIT:** pertencem à FACEIT.
 - **Configs dos jogadores** (`src/pros.rs`): ProSettings.net, com link para a página de cada um.
