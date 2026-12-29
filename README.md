@@ -107,3 +107,14 @@ cargo build --release
 ```
 
 O executável sai em `target\release\tab.exe`. Para rodar os testes, use `cargo test`.
+
+## Licença
+
+O código está sob a licença [MIT](LICENSE). Fotos, marcas e imagens de terceiros não fazem parte dela: veja o [NOTICE.md](NOTICE.md).
+
+<a href="https://slint.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" height="60" alt="Feito com Slint">
+  </picture>
+</a>

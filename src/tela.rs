@@ -926,10 +926,11 @@ fn hexagono(v: impl Iterator<Item = f32>) -> String {
     if s.is_empty() { s } else { s + "Z" }
 }
 
-/// Mostra os cards. As fotos são preparadas na primeira visita.
+/// Mostra os cards e pede as fotos à HLTV. Se nenhuma vier, tenta de novo na próxima visita.
 fn abrir_contas(e: &mut Estado) {
     e.mostrar_contas();
-    if !e.fotos_pros.is_empty() { return }
+    // As capturas ficam sem foto: elas são da HLTV e não entram em imagens do projeto.
+    if e.fotos_pros.iter().any(|f| f.is_some()) || cfg!(feature = "captura") || !e.cfg.lock().unwrap().internet { return }
     let alto = e.alto_da_foto();
     em_segundo_plano(move || contas::fotos(alto), |e, l| {
         e.fotos_pros = l.into_iter().map(|f| f.map(imagem)).collect();

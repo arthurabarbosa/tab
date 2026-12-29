@@ -526,7 +526,7 @@ export component PaginaOpcoes inherits Rectangle {
                 Linha { nome: "Guardar o FPS de cada partida"; texto: "O próprio CS2 mede. Aparece na partida aberta, na aba FACEIT"; Chave { nome: "Guardar o FPS de cada partida"; ligada: Ponte.medir; trocar => { Ponte.por-opcao("medir"); } } }
             } }
             if root.aba == 2: Entrada { VerticalLayout {
-                Linha { primeira: true; nome: "Usar a internet"; texto: "Só para a FACEIT, e só quando você abre a aba dela"; Chave { nome: "Usar a internet"; ligada: Ponte.internet; trocar => { Ponte.por-opcao("internet"); } } }
+                Linha { primeira: true; nome: "Usar a internet"; texto: "Só para a FACEIT e para as fotos dos pros, que vêm da HLTV. Nada carrega antes de você abrir essas abas"; Chave { nome: "Usar a internet"; ligada: Ponte.internet; trocar => { Ponte.por-opcao("internet"); } } }
                 Linha { nome: "Conta da FACEIT"; texto: Ponte.fc-elo != "" ? Ponte.fc-nick + ", nível " + Ponte.fc-nivel : "Nenhuma conectada"; Botao { texto: Ponte.fc-elo != "" ? "Esquecer a chave" : "Conectar"; clicado => { if (Ponte.fc-elo != "") { Ponte.fc-esquecer(); } else { Ponte.pagina = 5; } } } }
             } }
             if root.aba == 3: Entrada { VerticalLayout {
