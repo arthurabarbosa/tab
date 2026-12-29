@@ -2,143 +2,114 @@
 
 ![Tela inicial do tab](docs/inicio.png)
 
-Um app para Windows que junta num lugar só o que costuma ficar espalhado para quem joga CS2: ajustes do Windows, config de vídeo, mira, configs de pros e estatísticas da FACEIT.
+Fiz o tab porque queria o máximo de FPS no CS2 e cansei de seguir lista de otimização da internet. Metade manda mexer no registro sem explicar nada, e quase nenhuma mostra um teste ou ensina a desfazer.
 
-É um executável só, escrito em Rust. O nome vem da tecla que abre o placar.
+Começou como um otimizador de Windows. Depois entraram a config de vídeo, a mira, as configs dos pros e minhas partidas da FACEIT, e virou o app que eu deixo aberto antes de jogar. O nome é por causa da tecla do placar.
 
-## Por que fazer isso
-
-Eu queria o máximo de FPS e, principalmente, FPS estável. Quem procura isso acaba em listas de "50 ajustes para CS2" que mandam mexer no registro sem dizer o que cada coisa faz, se alguém mediu ou como voltar atrás. Boa parte não muda nada. Algumas desligam proteções que o próprio anticheat exige.
-
-Então o tab segue três regras:
-
-- cada ajuste explica o que muda e pode ser desfeito;
-- se existe teste no CS2, o número aparece. Se não existe, a tela também diz;
-- nada de desligar antivírus ou proteção do Windows.
-
-O resto veio do uso. Eu queria comparar minha config com a dos pros, ver a mira no mapa sem abrir o jogo e entender por que perdi uma partida sem ficar olhando só para o K/D.
-
-## O que ele faz
+## O que tem dentro
 
 ### Otimização
 
 ![Perfis de otimização](docs/otimizacao.png)
 
-São 32 ajustes, divididos em três perfis. O Essencial só mexe no que você não vai notar. O Desempenho vai atrás de tudo, e o PC esquenta e gasta mais por isso. Também dá para escolher um por um.
+32 ajustes do Windows em três perfis. O Essencial você liga e esquece. O Desempenho vai no limite, e aí o PC esquenta mais mesmo. Cada ajuste diz o que muda, e dá para desfazer qualquer um. Quando alguém já testou aquilo no CS2, o resultado aparece junto. Quando ninguém testou, está escrito também.
 
 ### Vídeo
 
-![Comparação de configurações de vídeo](docs/video.png)
+![Configurações de vídeo lado a lado](docs/video.png)
 
-Sua config ao lado de quatro predefinições, com o custo em FPS de cada opção.
+Sua config do lado de quatro prontas, com quanto cada opção costuma custar de FPS.
 
 ### Mira
 
-![Prévia da mira na Overpass](docs/mira.png)
+![Prévia da mira na Inferno](docs/mira.png)
 
-Mostra a mira, o HUD, o radar e a posição da arma em 11 mapas, na sua resolução. As fotos dos mapas saem do CS2 instalado no seu PC. Depois é só salvar no jogo ou copiar o código.
+Dá para testar mira, HUD, radar e posição da arma em 11 mapas sem abrir o jogo, já na sua resolução esticada. Gostou, salva direto no CS2 ou copia o código.
 
 ### FACEIT
 
 ![Visão geral da FACEIT](docs/faceit.png)
 
-![Análise de uma partida](docs/partida.png)
+![Uma partida aberta](docs/partida.png)
 
-Lê suas partidas pela API oficial e compara você com os outros nove da sala e com o seu próprio normal. Daí saem as sugestões de treino, os mapas para jogar ou vetar e a leitura de cada partida. Precisa de uma chave gratuita, criada por você.
+Puxa suas partidas e compara com o que você costuma fazer e com o resto da sala. Serve para descobrir coisas como "perco quase todo primeiro duelo", que o K/D sozinho não mostra. (Os nomes e números dos prints são inventados.)
 
 ### Pros
 
-Mira, sensibilidade e vídeo de 31 jogadores. Antes de copiar qualquer coisa, o tab guarda a sua config para você poder voltar.
+Mira, sensibilidade e vídeo de 31 jogadores. Sua config é salva antes da troca, então pode copiar a do donk, jogar mal igual e voltar para a sua.
 
-*Os nomes e números da FACEIT nas imagens são fictícios.*
+## Usando
 
-## Como usar
+Baixe o `tab.exe` em Releases e abra. O Windows provavelmente vai reclamar, porque o programa não é assinado. Se ficar na dúvida, compile você mesmo; está explicado ali embaixo.
 
-Baixe o `tab.exe` em Releases e abra. Não tem instalador.
+A parte da FACEIT precisa de uma chave de API, que é de graça. Entre em [developers.faceit.com](https://developers.faceit.com/), crie um app, gere uma chave *Server side* e cole no tab.
 
-O executável não é assinado, então o Windows pode reclamar na primeira vez. Se preferir não confiar em mim, o código está aqui e as instruções para compilar vêm logo abaixo.
+O DPI do mouse você precisa digitar na aba Pros. O Windows não informa e o CS2 também não.
 
-Para usar a aba FACEIT, crie um app em [developers.faceit.com](https://developers.faceit.com/), gere uma chave do tipo *Server side* e cole no tab. O DPI do mouse você digita na aba Pros, porque nem o Windows nem o CS2 informam esse valor.
+## Dá ban?
 
-## E o anticheat?
+Fiz tudo para não dar motivo. O tab não encosta no processo do CS2: não lê memória, não injeta nada, não desenha por cima da tela e não mexe no seu mouse ou teclado. Até o FPS ele pega do log que o jogo escreve, depois que você fecha. Tem um teste em `src/anticheat.rs` que quebra se alguém colocar uma dessas coisas no código.
 
-O tab não abre o processo do CS2, não lê a memória dele, não injeta nada, não desenha por cima do jogo e não simula mouse nem teclado. O FPS vem do relatório que o próprio jogo escreve no console, lido depois que ele fecha.
+Mas quem decide é o anticheat, não eu. Garantia ninguém dá.
 
-Há um teste que varre o código e falha se alguma dessas técnicas aparecer (`src/anticheat.rs`). Ainda assim, não tenho como garantir o que um anticheat vai decidir.
+## Detalhes técnicos
 
-## Por dentro
+É Rust com [Slint](https://slint.dev). A interface é desenhada pela CPU para deixar a placa de vídeo com o jogo. Isso me deu trabalho com as fotos, que saíam todas serrilhadas, porque esse modo do Slint não suaviza imagem reduzida. Acabei redimensionando cada uma antes, no tamanho exato em que ela aparece.
 
-**Interface.** Feita em [Slint](https://slint.dev) e desenhada pela CPU, sem usar a placa de vídeo, que já tem trabalho com o jogo. O preço é que o renderizador não suaviza imagens reduzidas nem recortes redondos. As fotos ficavam serrilhadas, então o tab as prepara antes, no tamanho exato em que vão aparecer.
+As imagens dos mapas não vêm com o app. Ele abre os arquivos do CS2 instalado (os VPK) e tira de lá as fotos e os radares. O inimigo foi mais chato: na primeira versão ele ficava sempre no meio da tela, e na Cobblestone isso era no céu. Hoje cada foto tem um lugar marcado à mão.
 
-**Desfazer.** O valor original é gravado antes de qualquer mudança. Se um passo falha no meio, os anteriores voltam. Se outro programa mexeu no mesmo valor depois, o tab não passa por cima.
+Antes de mudar qualquer coisa no Windows, o valor antigo vai para o disco. Se der erro no meio, volta tudo. E se outro programa mexer na mesma opção depois, o tab deixa como está.
 
-**Prévia da mira.** O tab abre o pacote de arquivos do CS2 (VPK), tira dali as fotos e os radares e redesenha a mira com as contas do jogo, incluindo resolução esticada. O inimigo só aparece em fotos nas quais marquei um lugar com chão. A primeira versão colava o boneco no centro da tela, e na Cobblestone ele voava.
+O rating é uma estimativa. A FACEIT não entrega o dela pela API, e nem ela nem a HLTV divulgam a conta inteira. Então o número, e às vezes o MVP, pode não bater com o site.
 
-**Rating.** Nem a FACEIT nem a HLTV publicam a fórmula completa, e a API não entrega o rating oficial. Os dois números do tab são estimativas, com 1.00 na média. O MVP é o maior rating da sala nessa conta e pode ser diferente do que aparece no site.
+As demos também têm um porém: a FACEIT só libera download direto para apps aprovados. O tab abre a página, você clica em baixar, e ele descompacta e coloca na pasta certa.
 
-**Demos.** A API de download da FACEIT só atende apps aprovados. O tab abre a página da partida, espera o arquivo cair em Downloads e o deixa descompactado na pasta do CS2.
+Seus dados ficam em `%APPDATA%\tab`, com a chave da FACEIT criptografada.
 
-**Seus dados.** Ficam em `%APPDATA%\tab`. A chave da FACEIT é cifrada pelo Windows com a sua conta e só é enviada para a FACEIT.
+Se sentir falta de algum ajuste famoso, como `NetworkThrottlingIndex` ou desligar o Nagle, é de propósito: não fazem diferença no CS2.
 
-O que ficou de fora de propósito: `Win32PrioritySeparation` (o valor que recomendam já é o padrão), `NetworkThrottlingIndex` e Nagle (não afetam o CS2). O plano de alto desempenho saiu do perfil Equilibrado porque, no teste que encontrei, não rendeu nada.
+## Compilando
 
-## Compilar
+Precisa do [Rust](https://rustup.rs/) com a toolchain GNU:
 
-Você precisa do Windows 64 bits e de:
+```powershell
+rustup default stable-x86_64-pc-windows-gnu
+```
 
-1. [Rust](https://rustup.rs/), com a toolchain GNU:
+E do [MSYS2](https://www.msys2.org/), por causa do `windres`, que coloca o ícone no exe. No terminal UCRT64:
 
-   ```powershell
-   rustup default stable-x86_64-pc-windows-gnu
-   ```
+```bash
+pacman -S mingw-w64-ucrt-x86_64-gcc
+```
 
-2. [MSYS2](https://www.msys2.org/). No terminal **UCRT64** dele, instale o compilador, que traz o `windres` (usado para pôr o ícone no executável):
+Depois, no PowerShell, dentro da pasta do projeto:
 
-   ```bash
-   pacman -S mingw-w64-ucrt-x86_64-gcc
-   ```
-
-3. `C:\msys64\ucrt64\bin` no `PATH`. Só para a janela atual do PowerShell:
-
-   ```powershell
-   $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
-   ```
-
-Na pasta do projeto:
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+```
 
 ```powershell
 cargo build --release
 ```
 
-O resultado fica em `target\release\tab.exe`. Para rodar os testes:
+O exe sai em `target\release`. Os testes rodam com `cargo test`.
 
-```powershell
-cargo test
-```
-
-As telas também podem ser desenhadas em PNG, sem abrir janela. Foi assim que fiz as imagens deste README:
+Tem também um modo que desenha todas as telas em PNG sem abrir o app, que é de onde vieram os prints daqui:
 
 ```powershell
 cargo run --features captura -- --capturar fotos
 ```
 
-Para acrescentar um ajuste, comece pelo `CATALOGO` em `src/ajustes.rs`. A tela, o histórico e o desfazer já funcionam a partir dele.
+Para criar um ajuste novo, adicione no `CATALOGO`, em `src/ajustes.rs`. A tela e o desfazer se viram sozinhos.
 
-## Fontes
+## De onde vieram as coisas
 
-**Desempenho**
-- [CS2 Optimization Guide](https://github.com/9Erza/CS2-Optimization-Guide), do 9Erza: a maior parte dos custos de vídeo e dos testes do Windows. Foram feitos num Ryzen 7 7800X3D com RX 9070 XT, então espere números diferentes no seu PC.
-- Testes do Thour sobre a gravação da Steam: [primeiro](https://x.com/ThourCS2/status/1806271762025308253) e [segundo](https://x.com/ThourCS2/status/1847918428457197686).
-- [XDA](https://www.xda-developers.com/windows-11-is-flipping-a-hidden-setting-next-month-that-costs-gamers-real-performance-heres-how-much/), sobre a Integridade de memória.
-- [Documentação da Microsoft](https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps), sobre os relógios do sistema.
-
-**CS2 e FACEIT**
-- [CSDB.gg](https://csdb.gg/players/): configs dos pros. O link e a data de cada uma estão em `src/pros.rs`.
-- [akiver/csgo-sharecode](https://github.com/akiver/csgo-sharecode/blob/main/doc/code_layout.md): formato dos códigos de mira.
-- [FACEIT Data API](https://docs.faceit.com/docs/data-api/): partidas e perfis.
-
-**Visual**
-- Fonte [Onest](https://github.com/google/fonts/tree/main/ofl/onest), com licença OFL em `ui/fontes/OFL.txt`.
-- As fotos em `ui/pros` são da HLTV. Os recortes de arma, HUD, inimigo e cenário em `ui/` vêm de capturas do CS2 e pertencem à Valve.
-
-Projeto independente, sem ligação com Valve, FACEIT ou HLTV.
+- Custo das opções de vídeo e boa parte dos testes de Windows: [guia do 9Erza](https://github.com/9Erza/CS2-Optimization-Guide). Ele usa um 7800X3D com uma RX 9070 XT, então no seu PC vai ser diferente.
+- Gravação da Steam: testes do Thour ([1](https://x.com/ThourCS2/status/1806271762025308253), [2](https://x.com/ThourCS2/status/1847918428457197686)).
+- Integridade de memória: [XDA](https://www.xda-developers.com/windows-11-is-flipping-a-hidden-setting-next-month-that-costs-gamers-real-performance-heres-how-much/).
+- Relógios do Windows: [Microsoft](https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps).
+- Configs dos pros: [CSDB.gg](https://csdb.gg/players/), com link e data de cada uma em `src/pros.rs`.
+- Código de mira: [akiver/csgo-sharecode](https://github.com/akiver/csgo-sharecode/blob/main/doc/code_layout.md).
+- Partidas: [FACEIT Data API](https://docs.faceit.com/docs/data-api/).
+- Letra: [Onest](https://github.com/google/fonts/tree/main/ofl/onest), licença OFL.
+- As fotos dos pros são da HLTV, e a arma, o HUD e o boneco da prévia são do CS2 (Valve). Não são meus, e o tab não tem ligação com nenhuma dessas empresas.

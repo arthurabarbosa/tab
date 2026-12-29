@@ -7,7 +7,7 @@ use crate::{mira::Mira, quadro::Recorte};
 /// posição de 0 a 1 e para onde o jogador olha). O nome segue o arquivo do jogo.
 pub const MAPAS: &[(&str, &str, (f32, f32, f32))] = &[
     ("mirage", "mirage_1", (0.71, 0.71, -115.0)), ("dust2", "dust2_2", (0.86, 0.20, -80.0)), ("inferno", "inferno", (0.47, 0.42, 25.0)), ("nuke", "nuke_4", (0.57, 0.52, 40.0)),
-    ("ancient", "ancient_3", (0.29, 0.30, -40.0)), ("anubis", "anubis_3", (0.60, 0.36, 60.0)), ("overpass", "overpass_1", (0.55, 0.30, 90.0)), ("train", "train_3", (0.60, 0.42, -90.0)),
+    ("ancient", "ancient_3", (0.29, 0.30, -40.0)), ("anubis", "anubis_3", (0.60, 0.36, 60.0)), ("overpass", "overpass_2", (0.55, 0.30, 90.0)), ("train", "train_3", (0.60, 0.42, -90.0)),
     ("vertigo", "vertigo_2", (0.45, 0.42, -60.0)), ("cache", "cache_4", (0.36, 0.40, -20.0)), ("cbble", "cbble", (0.42, 0.40, 10.0)),
 ];
 

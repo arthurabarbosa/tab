@@ -155,6 +155,7 @@ pub fn rodar(args: &[String]) {
         for _ in 0..100 { andar(100); if p.get_mv_estado().is_empty() { break } }
         andar(1500);
         foto("4-mira");
+        for (i, n) in [(2, "inferno"), (6, "overpass"), (0, "mirage")] { p.invoke_mv_por_mapa(i); andar(2500); foto(&format!("4-mapa-{n}")); }
         p.invoke_mv_mostrar("inimigo".into());
         andar(1200);
         foto("4-mira-sem-inimigo");

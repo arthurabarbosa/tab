@@ -731,7 +731,7 @@ pub fn recortar_inimigo(ancient: &Imagem) -> Option<(Recorte, (f32, f32))> {
     let i = p.next_frame(&mut m).ok()?;
     let (l, a, x0, y0) = (i.width as usize, i.height as usize, 1256usize, 708usize);
     let px = (0..l * a).flat_map(|n| { let i = ((y0 + n / l) * 2560 + x0 + n % l) * 3; [ancient.rgb[i], ancient.rgb[i + 1], ancient.rgb[i + 2], m[n]] }).collect();
-    Some((Recorte::de_rgba(l, a, px), ((1281.0 - x0 as f32) / l as f32, (720.0 - y0 as f32) / a as f32)))
+    Some((Recorte::de_rgba(l, a, px), ((1278.5 - x0 as f32) / l as f32, (720.0 - y0 as f32) / a as f32)))
 }
 
 /// Parte da imagem que vale como capa: (x, y) do canto e a largura, de 0 a 1.
