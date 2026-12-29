@@ -98,7 +98,7 @@ export component App inherits Window {
                     Aba { texto: "Vídeo"; icone: "cs2"; indice: 2; estreita: !Tema.nomes; }
                     Aba { texto: "Pros"; icone: "mira"; indice: 3; estreita: !Tema.nomes; }
                     Aba { texto: "Mira"; icone: "alvo"; indice: 4; estreita: !Tema.nomes; }
-                    Aba { texto: "FACEIT"; icone: "taca"; indice: 5; estreita: !Tema.nomes; }
+                    Aba { texto: "FACEIT"; icone: "faceit"; indice: 5; estreita: !Tema.nomes; }
                     if Ponte.pagina != 0: Entrada { salto: 6px; vertical-stretch: 0; height: 54px; VerticalLayout { padding-top: 10px; Botao {
                         height: 44px; icone: "play"; so-icone: !Tema.nomes; principal: true; ativo: Ponte.tem-cs2 && !Ponte.em-jogo;
                         texto: Ponte.em-jogo ? "Em jogo" : "Jogar CS2"; clicado => { Ponte.jogar(); }

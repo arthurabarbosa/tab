@@ -97,10 +97,12 @@ export component Icone inherits Rectangle {
     in property <color> cor: Tema.texto;
     in property <length> tamanho: 19px;
     width: tamanho; height: tamanho;
+    // A marca da FACEIT é cheia e vem numa caixa de 24, com folga para não pesar ao lado dos traços
+    property <bool> cheia: nome == "faceit";
     Path {
-        width: root.tamanho; height: root.tamanho; viewbox-width: 20; viewbox-height: 20;
-        stroke: root.cor; stroke-width: 1.6px; fill: transparent;
-        animate stroke { duration: Tema.rapido; }
+        width: root.tamanho; height: root.tamanho; viewbox-x: root.cheia ? -1 : 0; viewbox-y: root.cheia ? -1 : 0; viewbox-width: root.cheia ? 26 : 20; viewbox-height: root.cheia ? 26 : 20;
+        stroke: root.cheia ? root.cor.with-alpha(0) : root.cor; stroke-width: 1.6px; fill: root.cheia ? root.cor : root.cor.with-alpha(0);
+        animate stroke, fill { duration: Tema.rapido; }
         commands: root.nome == "casa" ? "M 3 9.5 L 10 3.5 L 17 9.5 V 16.5 H 12.5 V 12.5 H 7.5 V 16.5 H 3 Z"
             : root.nome == "jogo" ? "M 6 6 H 14 A 4 4 0 0 1 17.8 11.2 L 16.9 13.8 A 1.8 1.8 0 0 1 13.7 14.3 L 12.5 13 H 7.5 L 6.3 14.3 A 1.8 1.8 0 0 1 3.1 13.8 L 2.2 11.2 A 4 4 0 0 1 6 6 Z M 6.5 8 V 11 M 5 9.5 H 8"
             : root.nome == "cs2" ? "M 3 4 H 17 V 13 H 3 Z M 7 16.5 H 13 M 10 13 V 16.5"
@@ -110,7 +112,7 @@ export component Icone inherits Rectangle {
             : root.nome == "ok" ? "M 4.5 10.5 L 8.5 14.5 L 15.5 6"
             : root.nome == "nao" ? "M 5 10 H 15"
             : root.nome == "baixa" ? "M 10 3 V 12 M 6 8.5 L 10 12.5 L 14 8.5 M 4 16.5 H 16"
-            : root.nome == "taca" ? "M 6 3 H 14 V 7 A 4 4 0 0 1 6 7 Z M 6 4 H 3 V 5 A 3 3 0 0 0 6 8 M 14 4 H 17 V 5 A 3 3 0 0 1 14 8 M 10 11 V 15 M 7 16.5 H 13"
+            : root.nome == "faceit" ? "M 23.999 2.705 A 0.167 0.167 0 0 0 23.687 2.605 A 1141.27 1141.27 0 0 0 17.634 11.98 H 0.218 C -0.003 11.98 -0.083 12.262 0.108 12.332 C 7.335 15.062 17.775 19.168 23.608 21.466 C 23.758 21.526 23.998 21.386 23.998 21.286 Z"
             : root.nome == "lupa" ? "M 9 14.5 A 5.5 5.5 0 1 0 9 3.5 A 5.5 5.5 0 0 0 9 14.5 Z M 13 13 L 17 17"
             : root.nome == "desce" ? "M 5 8 L 10 13 L 15 8"
             : root.nome == "vai" ? "M 7.5 4 L 13.5 10 L 7.5 16"
