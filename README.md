@@ -2,9 +2,11 @@
 
 ![Tela inicial do tab](docs/inicio.png)
 
-Fiz o tab porque queria o máximo de FPS no CS2 e cansei de seguir lista de otimização da internet. Metade manda mexer no registro sem explicar nada, e quase nenhuma mostra um teste ou ensina a desfazer.
+Estava scrollando o twitter quando me deparei com aplicativos de otimização para o Windows e CS2. Fiquei interessado na hora, porque é um jogo que eu gosto muito e jogo regularmente. Mas tinha um problema: o código era fechado, e não queria permitir que um app acessasse meu computador sem que eu ao menos soubesse o que ele estava fazendo por baixo dos panos.
 
-Começou como um otimizador de Windows. Depois entraram a config de vídeo, a mira, as configs dos pros e minhas partidas da FACEIT, e virou o app que eu deixo aberto antes de jogar. O nome é por causa da tecla do placar.
+Foi aí que eu pensei: "espera, posso fazer isso em pouquíssimo tempo com as ferramentas que tenho".
+
+Daí surgiu o tab: um App para Windows que otimiza o PC para CS2, analisa suas partidas da FACEIT e permite personalização e visualização de mira, viewmodel, HUD, e muito mais.
 
 ## O que tem dentro
 
@@ -12,7 +14,7 @@ Começou como um otimizador de Windows. Depois entraram a config de vídeo, a mi
 
 ![Perfis de otimização](docs/otimizacao.png)
 
-32 ajustes do Windows em três perfis. O Essencial você liga e esquece. O Desempenho vai no limite, e aí o PC esquenta mais mesmo. Cada ajuste diz o que muda, e dá para desfazer qualquer um. Quando alguém já testou aquilo no CS2, o resultado aparece junto. Quando ninguém testou, está escrito também.
+32 ajustes do Windows em três perfis. O Essencial você liga e esquece. O Desempenho vai no limite, usando o máximo da capacidade do seu PC. Cada ajuste diz o que muda, e dá para desfazer qualquer um.
 
 ### Vídeo
 
@@ -24,7 +26,7 @@ Sua config do lado de quatro prontas, com quanto cada opção costuma custar de 
 
 ![Prévia da mira na Inferno](docs/mira.png)
 
-Dá para testar mira, HUD, radar e posição da arma em 11 mapas sem abrir o jogo, já na sua resolução esticada. Gostou, salva direto no CS2 ou copia o código.
+Dá para testar mira, HUD, radar e posição da arma em 11 mapas sem abrir o jogo, já na sua resolução esticada. Gostou? Salva direto no CS2 ou copia o código.
 
 ### FACEIT
 
@@ -32,13 +34,13 @@ Dá para testar mira, HUD, radar e posição da arma em 11 mapas sem abrir o jog
 
 ![Uma partida aberta](docs/partida.png)
 
-Puxa suas partidas e compara com o que você costuma fazer e com o resto da sala. Serve para descobrir coisas como "perco quase todo primeiro duelo", que o K/D sozinho não mostra. (Os nomes e números dos prints são inventados.)
+Puxa seu histórico de partidas partidas e compara com o que você costuma fazer e com o resto da sala. Serve para descobrir coisas como "perco quase todo primeiro duelo", que o K/D sozinho não mostra.
 
 ### Pros
 
 Mira, sensibilidade e vídeo de 31 jogadores. Sua config é salva antes da troca, então pode copiar a do donk, jogar mal igual e voltar para a sua.
 
-## Usando
+## Como usar
 
 Baixe o `tab.exe` em Releases e abra. O Windows provavelmente vai reclamar, porque o programa não é assinado. Se ficar na dúvida, compile você mesmo; está explicado ali embaixo.
 
@@ -48,15 +50,15 @@ O DPI do mouse você precisa digitar na aba Pros. O Windows não informa e o CS2
 
 ## Dá ban?
 
-Fiz tudo para não dar motivo. O tab não encosta no processo do CS2: não lê memória, não injeta nada, não desenha por cima da tela e não mexe no seu mouse ou teclado. Até o FPS ele pega do log que o jogo escreve, depois que você fecha. Tem um teste em `src/anticheat.rs` que quebra se alguém colocar uma dessas coisas no código.
+Fiz tudo para não dar motivo. O tab não encosta no processo do CS2: não lê memória, não injeta nada, não desenha por cima da tela e não mexe no seu mouse ou teclado. Tem um teste em `src/anticheat.rs` que quebra se alguém colocar uma dessas coisas no código.
 
-Mas quem decide é o anticheat, não eu. Garantia ninguém dá.
+Mas quem decide é o anticheat, não eu. Por isso, não me resposabilizo por nada. Use por sua conta e risco.
 
 ## Detalhes técnicos
 
 É Rust com [Slint](https://slint.dev). A interface é desenhada pela CPU para deixar a placa de vídeo com o jogo. Isso me deu trabalho com as fotos, que saíam todas serrilhadas, porque esse modo do Slint não suaviza imagem reduzida. Acabei redimensionando cada uma antes, no tamanho exato em que ela aparece.
 
-As imagens dos mapas não vêm com o app. Ele abre os arquivos do CS2 instalado (os VPK) e tira de lá as fotos e os radares. O inimigo foi mais chato: na primeira versão ele ficava sempre no meio da tela, e na Cobblestone isso era no céu. Hoje cada foto tem um lugar marcado à mão.
+As imagens dos mapas não vêm com o app. Ele abre os arquivos do CS2 instalado (os VPK) e tira de lá as fotos e os radares. O inimigo foi mais chato: na primeira versão ele ficava sempre no meio da tela. Hoje cada foto tem um lugar marcado à mão.
 
 Antes de mudar qualquer coisa no Windows, o valor antigo vai para o disco. Se der erro no meio, volta tudo. E se outro programa mexer na mesma opção depois, o tab deixa como está.
 
@@ -104,7 +106,7 @@ Para criar um ajuste novo, adicione no `CATALOGO`, em `src/ajustes.rs`. A tela e
 
 ## De onde vieram as coisas
 
-- Custo das opções de vídeo e boa parte dos testes de Windows: [guia do 9Erza](https://github.com/9Erza/CS2-Optimization-Guide). Ele usa um 7800X3D com uma RX 9070 XT, então no seu PC vai ser diferente.
+- Custo das opções de vídeo e boa parte dos testes de Windows: [guia do 9Erza](https://github.com/9Erza/CS2-Optimization-Guide).
 - Gravação da Steam: testes do Thour ([1](https://x.com/ThourCS2/status/1806271762025308253), [2](https://x.com/ThourCS2/status/1847918428457197686)).
 - Integridade de memória: [XDA](https://www.xda-developers.com/windows-11-is-flipping-a-hidden-setting-next-month-that-costs-gamers-real-performance-heres-how-much/).
 - Relógios do Windows: [Microsoft](https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps).
