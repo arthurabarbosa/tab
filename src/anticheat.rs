@@ -64,21 +64,23 @@ mod testes {
             "PROCESS_VM", "PROCESS_ALL", "CreateService", "StartService", "NtLoadDriver", "always-on-top", "HWND_TOPMOST", "WS_EX_LAYERED", "SetThreadContext",
             "Image File Execution", "AppInit_DLLs", "BitBlt", "PrintWindow", "EnumProcessModules", "MODULE",
         ];
-        for pasta in ["src", "ui"] {
-            for a in std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(pasta)).unwrap().flatten() {
+        // Entra em todas as subpastas: `src/tela` também conta.
+        let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (mut pastas, mut lidos) = (vec![raiz.join("src"), raiz.join("ui")], 0);
+        while let Some(pasta) = pastas.pop() {
+            for a in std::fs::read_dir(pasta).unwrap().flatten() {
                 let p = a.path();
+                if p.is_dir() { pastas.push(p); continue }
                 if p.ends_with("anticheat.rs") || !p.extension().is_some_and(|e| e == "rs" || e == "slint") {
                     continue;
                 }
                 let t = std::fs::read_to_string(&p).unwrap();
+                lidos += p.ends_with("src/tela/previa.rs") as usize;
                 for x in proibido {
                     assert!(!t.contains(x), "{} usa {x}", p.display());
                 }
             }
         }
-        // Abrir processo só para os programas em economia, e nunca com o jogo na lista.
-        for n in ["cs2.exe", "steam.exe", "faceitservice.exe", "faceitclient.exe", "faceit.exe", "gcac.exe"] {
-            assert!(crate::sistema::protegido(n), "{n}");
-        }
+        assert_eq!(lidos, 1, "a busca não entrou em src/tela");
     }
 }

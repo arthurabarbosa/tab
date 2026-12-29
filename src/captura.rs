@@ -1,7 +1,7 @@
 //! Ferramenta de desenvolvimento: desenha cada tela num PNG sem abrir janela.
 //! `tab --capturar <pasta> [largura altura]`. Lê a máquina de verdade; só as medições são de exemplo.
 
-use crate::{medidor::Medicao, *};
+use crate::*;
 use slint::{
     PhysicalSize, Rgb8Pixel,
     platform::{Platform, PlatformError, WindowAdapter, software_renderer::{MinimalSoftwareWindow, RepaintBufferType}},
@@ -26,13 +26,6 @@ impl Platform for Falsa {
     fn new_event_loop_proxy(&self) -> Option<Box<dyn slint::platform::EventLoopProxy>> { Some(Box::new(Carteiro(self.fila.clone()))) }
 }
 
-fn exemplo(media: f32, p1: f32, mapa: &str, ajustes: &[&str], video: &str, dias: u64) -> Medicao {
-    Medicao {
-        quando: win::agora() - dias * 86400, segundos: 2300, mapa: mapa.into(), media, p1, quadros: (media * 2300.0) as u32,
-        ajustes: ajustes.iter().map(|s| s.to_string()).collect(), video: video.into(),
-    }
-}
-
 pub fn rodar(args: &[String]) {
     let pasta = Path::new(args.first().expect("pasta"));
     let n = |i: usize, p: u32| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(p);
@@ -45,19 +38,9 @@ pub fn rodar(args: &[String]) {
     slint::platform::set_platform(Box::new(Falsa { janela: janela.clone(), inicio: Instant::now(), fila: fila.clone() })).unwrap();
     let ui = App::new().unwrap();
     let (tx, _rx) = mpsc::channel();
-    let video = "Sombras=Baixa;Suavização=MSAA 2×";
-    let mut med = vec![
-        exemplo(229.0, 118.0, "ancient", &["usb"], "Sombras=Alta;Suavização=MSAA 2×", 3),
-        exemplo(241.0, 127.0, "nuke", &["usb"], video, 2),
-        exemplo(275.0, 164.0, "mirage", &["usb", "gravacao", "pcie"], video, 0),
-    ];
-    for i in 0..9 {
-        med.insert(0, exemplo(215.0 + (i * 37 % 60) as f32, 105.0 + (i * 23 % 40) as f32, "inferno", &["usb"], video, 4 + i));
-    }
-    let estado = tela::montar(&ui, Arc::new(Mutex::new(Config::default())), tx, cs2::localizar(), sistema::maquina(), med);
+    let estado = tela::montar(&ui, Arc::new(Mutex::new(Config::default())), tx, cs2::localizar(), sistema::maquina(), vec![]);
     janela.set_size(PhysicalSize::new(l, a));
     ui.show().unwrap();
-    let mut sensor = sistema::Sensor::novo();
 
     let andar = |ms: u64| {
         let fim = Instant::now() + Duration::from_millis(ms);
@@ -86,7 +69,6 @@ pub fn rodar(args: &[String]) {
     };
     let p = ui.global::<Ponte>();
     andar(300);
-    estado.borrow().mostrar_uso(sensor.ler());
     ui.global::<Tema>().set_movimento(0);
     let so = std::env::var("TAB_SO").unwrap_or_default();
     let quer = |q: &str| so.is_empty() || so == q;
@@ -101,6 +83,10 @@ pub fn rodar(args: &[String]) {
         por(Some(real.clone().unwrap_or_else(demo)));
         andar(1500);
         foto("0-inicio");
+        p.invoke_por_tema(2);
+        andar(1500);
+        foto("0-inicio-claro");
+        p.invoke_por_tema(0);
     }
     por(Some(demo()));
     if quer("otimiza") {

@@ -1,17 +1,14 @@
-//! O diagnóstico da aba Placar: o que está a favor do FPS, o que segura e o que vale saber.
+//! O que segura o FPS neste PC e o tab não muda sozinho, e o que vale saber.
 
 use crate::{
     ajustes::{self, Contexto, Estado, Impacto, Nivel},
-    config::{Config, PlanoSessao},
     cs2::{self, Jogo, Chaves, Veredito},
-    energia,
     sistema::Maquina,
     win::{self, Raiz},
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Lado {
-    Favor,
     Contra,
     Aviso,
 }
@@ -47,84 +44,50 @@ fn sem_correcao_ryzen((compilacao, revisao): (u32, u32)) -> bool {
     (22000..26100).contains(&compilacao) && (compilacao, revisao) < (22631, 4112)
 }
 
-pub fn avaliar(m: &Maquina, c: &Contexto, jogo: Option<&Jogo>, cfg: &Config) -> Vec<Item> {
+pub fn avaliar(m: &Maquina, c: &Contexto, jogo: Option<&Jogo>) -> Vec<Item> {
     use Lado::*;
     let mut v = vec![];
 
     let t = m.tela;
-    v.push(if t.hz + 1 < t.hz_max {
-        item(Contra, format!("Monitor em {} Hz", t.hz), format!("Ele aceita {} Hz nesta resolução.", t.hz_max)).com("Abrir tela", "ms-settings:display-advanced")
-    } else {
-        item(Favor, format!("Monitor em {} Hz", t.hz), "a maior taxa que ele aceita")
-    });
+    if t.hz + 1 < t.hz_max {
+        v.push(item(Contra, format!("Monitor em {} Hz", t.hz), format!("Ele aceita {} Hz nesta resolução.", t.hz_max)).com("Abrir tela", "ms-settings:display-advanced"));
+    }
 
     if let Some(p) = m.pentes.iter().max_by_key(|p| p.nominal) {
         let atual = m.pentes.iter().map(|p| p.atual).min().unwrap_or(0);
         if atual > 0 && atual * 100 < p.nominal * 95 {
             v.push(item(Contra, format!("Memória a {atual} MT/s"), format!("Os pentes suportam {}. Ligue o perfil XMP ou EXPO na BIOS.", p.nominal)));
-        } else if atual > 0 {
-            v.push(item(Favor, format!("Memória a {atual} MT/s"), "na velocidade dos pentes"));
         }
-        v.push(if m.pentes.len() == 1 {
-            item(Contra, "Um pente de memória só", "Dois pentes iguais dobram a banda. É das trocas que mais ajudam o 1% low no CS2.")
-        } else {
-            item(Favor, format!("{} pentes de memória", m.pentes.len()), "banda dobrada")
-        });
+        if m.pentes.len() == 1 {
+            v.push(item(Contra, "Um pente de memória só", "Dois pentes iguais dobram a banda. É das trocas que mais ajudam o 1% low no CS2."));
+        }
     }
 
-    if let Some(d) = m.driver_dias {
-        v.push(if d > 270 {
-            item(Contra, "Driver de vídeo antigo", format!("O seu tem {} meses. Baixe o atual no site do fabricante da placa.", d / 30))
-        } else {
-            item(Favor, "Driver de vídeo recente", if d < 60 { format!("de {} dias atrás", d.max(0)) } else { format!("de {} meses atrás", d / 30) })
-        });
+    if let Some(d) = m.driver_dias.filter(|d| *d > 270) {
+        v.push(item(Contra, "Driver de vídeo antigo", format!("O seu tem {} meses. Baixe o atual no site do fabricante da placa.", d / 30)));
     }
 
     if let Some(j) = jogo {
         let letra = j.pasta.to_string_lossy().chars().next().unwrap_or('C');
-        match win::e_ssd(letra) {
-            Some(true) => v.push(item(Favor, "CS2 em SSD", format!("disco {letra}:"))),
-            Some(false) => v.push(item(Contra, "CS2 em HD", "Carregamentos lentos e engasgos ao entrar em áreas novas. Mova o jogo para um SSD pela Steam.")),
-            None => {}
+        if win::e_ssd(letra) == Some(false) {
+            v.push(item(Contra, "CS2 em HD", "Carregamentos lentos e engasgos ao entrar em áreas novas. Mova o jogo para um SSD pela Steam."));
         }
-        if let Some((livre, total)) = win::espaco(&j.pasta.to_string_lossy()) {
-            v.push(if livre * 100 < total * 8 {
-                item(Contra, "Disco quase cheio", format!("Restam {} no disco do jogo. SSD cheio escreve mais devagar.", gb(livre))).com("Liberar espaço", "ms-settings:storagesense")
-            } else {
-                item(Favor, "Espaço no disco do jogo", format!("{} livres", gb(livre)))
-            });
+        if let Some((livre, _)) = win::espaco(&j.pasta.to_string_lossy()).filter(|(livre, total)| livre * 100 < total * 8) {
+            v.push(item(Contra, "Disco quase cheio", format!("Restam {} no disco do jogo. SSD cheio escreve mais devagar.", gb(livre))).com("Liberar espaço", "ms-settings:storagesense"));
         }
-        if let Some(x) = j.arq_video().and_then(|p| Chaves::video(&p)) {
-            v.push(if x.valor("mat_vsync") == Some("1") {
-                item(Contra, "V-Sync ligado no CS2", "Prende o FPS ao monitor e atrasa o mouse.").com("Ver vídeo", "cs2:0")
-            } else {
-                item(Favor, "V-Sync desligado no CS2", "menos atraso no mouse")
-            });
+        if j.arq_video().and_then(|p| Chaves::video(&p)).is_some_and(|x| x.valor("mat_vsync") == Some("1")) {
+            v.push(item(Contra, "V-Sync ligado no CS2", "Prende o FPS ao monitor e atrasa o mouse.").com("Ver vídeo", "cs2:0"));
         }
         let ruins: Vec<_> = cs2::analisar(&j.opcoes_steam()).into_iter().filter(|a| a.veredito == Veredito::Evite).map(|a| a.texto).collect();
-        v.push(if ruins.is_empty() {
-            item(Favor, "Opções de inicialização", "nenhuma que atrapalhe")
-        } else {
-            item(Contra, "Opções de inicialização duvidosas", format!("{} na Steam.", ruins.join(" e "))).com("Ver opções", "cs2:1")
-        });
-    }
-
-    if let Some(p) = &c.plano_ativo {
-        let nome = energia::planos().into_iter().find(|x| x.id == *p).map_or(String::new(), |x| x.nome);
-        let economico = [energia::ECONOMIA, energia::EQUILIBRADO].contains(&p.as_str());
-        v.push(if economico && cfg.plano == PlanoSessao::Manter {
-            item(Contra, format!("Plano de energia {nome}"), "Segura o clock da CPU.").com("Ligar o de alto desempenho", "ajuste:plano-alto")
-        } else {
-            item(Favor, "Plano de energia", if economico { format!("{nome}, sobe quando o jogo abrir") } else { nome })
-        });
+        if !ruins.is_empty() {
+            v.push(item(Contra, "Opções de inicialização duvidosas", format!("{} na Steam.", ruins.join(" e "))).com("Ver opções", "cs2:1"));
+        }
     }
 
     for a in ajustes::CATALOGO.iter().filter(|a| a.nivel == Nivel::Essencial) {
-        match a.estado(c) {
-            Estado::Ligado => v.push(item(Favor, a.nome, "ajuste ligado")),
-            // O que varia de máquina para máquina não conta como ponto contra.
-            Estado::Desligado if a.impacto != Impacto::Varia => v.push(item(Contra, a.nome, a.resumo).com("Ligar", format!("ajuste:{}", a.id))),
-            _ => {}
+        // O que varia de máquina para máquina não conta como ponto contra.
+        if a.estado(c) == Estado::Desligado && a.impacto != Impacto::Varia {
+            v.push(item(Contra, a.nome, a.resumo).com("Ligar", format!("ajuste:{}", a.id)));
         }
     }
 
@@ -176,7 +139,7 @@ mod testes {
             driver_dias: Some(400),
             ..Default::default()
         };
-        let contra = |m: &Maquina| avaliar(m, &Contexto::default(), None, &Config::default()).into_iter()
+        let contra = |m: &Maquina| avaliar(m, &Contexto::default(), None).into_iter()
             .filter(|i| i.lado == Lado::Contra && !i.alvo.starts_with("ajuste:")).map(|i| i.nome).collect::<Vec<_>>();
         assert_eq!(contra(&m), ["Monitor em 60 Hz", "Memória a 2133 MT/s", "Um pente de memória só", "Driver de vídeo antigo"]);
         // 143 contra 144 é arredondamento do Windows, não problema.

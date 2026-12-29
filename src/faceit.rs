@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 const HOST: &str = "open.faceit.com";
 const ARQ_CHAVE: &str = "faceit.chave";
 const ARQ_DADOS: &str = "faceit.json";
-const ARQ_ELO: &str = "faceit-elo.json";
 const ARQ_FOTO: &str = "faceit-foto.img";
 /// Detalhes buscados por vez. O que faltar vem na próxima atualização.
 const DETALHES: usize = 60;
@@ -98,7 +97,6 @@ pub struct Perfil {
     pub foto: String,
     pub nivel: u32,
     pub elo: u32,
-    pub partidas_total: u32,
     pub partidas: Vec<Partida>,
     pub lido: u64,
 }
@@ -223,7 +221,6 @@ pub fn buscar(nick: &str, conta: Option<u64>) -> Result<Perfil, String> {
     };
     // Partida encerrada não muda: o detalhe já baixado vale para sempre.
     let p = montar_perfil(&quem, &chave, 3, DETALHES, guardado())?;
-    anotar_elo(p.elo);
     if let Some(b) = baixar_foto(&p.foto) {
         let _ = std::fs::write(win::pasta_dados().join(ARQ_FOTO), b);
     }
@@ -282,10 +279,6 @@ fn montar_perfil(quem: &str, chave: &str, paginas: usize, detalhes: usize, antig
         lido: win::agora(),
         ..Default::default()
     };
-    if let Ok(b) = pedir(&format!("/players/{id}/stats/cs2"), chave) {
-        let v: Value = serde_json::from_slice(&b).unwrap_or_default();
-        p.partidas_total = num(&v["lifetime"]["Matches"]).unwrap_or(0.0) as u32;
-    }
     // A API entrega de 100 em 100 e no máximo 300 desse jeito.
     for ini in (0..paginas).map(|i| i * 100) {
         let l = match pedir(&format!("/players/{id}/games/cs2/stats?offset={ini}&limit=100"), chave) {
@@ -349,41 +342,16 @@ pub fn guardado() -> Option<Perfil> {
 }
 
 pub fn esquecer() -> Result<(), String> {
-    for a in [ARQ_DADOS, ARQ_ELO, ARQ_FOTO] {
+    for a in [ARQ_DADOS, ARQ_FOTO, "faceit-elo.json"] {
         let _ = std::fs::remove_file(win::pasta_dados().join(a));
     }
     crate::sala::esquecer();
     guardar_chave("")
 }
 
-/// A API só diz o elo de agora. O tab anota a cada leitura e monta a curva com o tempo.
-fn anotar_elo(elo: u32) {
-    let mut v = elos();
-    if elo > 0 && v.last().is_none_or(|u| u.1 != elo) {
-        v.push((win::agora(), elo));
-        let _ = win::gravar_json(ARQ_ELO, &v);
-    }
-}
-
-pub fn elos() -> Vec<(u64, u32)> {
-    win::ler_json(ARQ_ELO).unwrap_or_default()
-}
-
 /// Elo em que começa o próximo nível.
 pub fn proximo_nivel(elo: u32) -> Option<(u32, u32)> {
     [(2, 501), (3, 751), (4, 901), (5, 1051), (6, 1201), (7, 1351), (8, 1531), (9, 1751), (10, 2001)].into_iter().find(|n| elo < n.1)
-}
-
-/// Quanto do nível atual já foi, de 0 a 1.
-pub fn parte_do_nivel(elo: u32) -> f32 {
-    let ini = [100, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-    match proximo_nivel(elo) {
-        Some((n, fim)) => {
-            let base = ini[n as usize - 2];
-            (elo.saturating_sub(base)) as f32 / (fim - base) as f32
-        }
-        None => 1.0,
-    }
 }
 
 pub fn capitular(s: &str) -> String {
@@ -472,7 +440,6 @@ mod testes {
         assert!(!nick_valido("a&b") && !nick_valido("") && nick_valido("don-k_1"));
         assert_eq!(proximo_nivel(1712), Some((9, 1751)));
         assert_eq!(proximo_nivel(2500), None);
-        assert_eq!((parte_do_nivel(2500), parte_do_nivel(1751), parte_do_nivel(50)), (1.0, 0.0, 0.0));
     }
 }
 

@@ -1,4 +1,4 @@
-export struct Checagem { nome: string, texto: string, acao: string, alvo: string, contra: bool }
+export struct Checagem { nome: string, texto: string, acao: string, alvo: string }
 export struct ItemAjuste {
     id: string, grupo: string, nome: string, resumo: string, detalhe: string, situacao: string,
     prova: string, medido: bool, impacto: int, admin: bool, reinicio: bool, ligado: bool, querido: bool, disponivel: bool,
@@ -19,13 +19,13 @@ export struct ItemPro {
 }
 export struct ItemLeitura { boa: bool, titulo: string, texto: string }
 export struct ItemStat { nome: string, n: string, vitorias: string, parte: float, kd: string, adr: string, rating: string, nota: string, ruim: bool }
-export struct ItemMetrica { nome: string, valor: string, sufixo: string, ult: string, sobe: bool, boa: bool, barras: [float], alvo: int, media-x: float, dez-x: float }
+export struct ItemMetrica { nome: string, valor: string, sufixo: string, ult: string, sobe: bool, boa: bool, barras: [float], alvo: int, media-x: float }
 export struct ItemForma { venceu: bool, titulo: string, id: string }
 export struct ItemPonto { id: string, titulo: string, prova: string, dica: string, meta: string, certeza: string, treinando: bool }
 export struct ItemContra { nome: string, eu: string, sala: string, parte-eu: float, parte-sala: float, ruim: bool, igual: bool }
 export struct ItemBarra { valor: string, altura: float, venceu: bool, titulo: string, id: string }
 export struct ItemRecorde { nome: string, valor: string, sub: string, id: string }
-export struct ItemJogo { mapa: string, sigla: string, tom: int, placar: string, venceu: bool, rating: string, kd: string, numeros: string, adr: string, hs: string, quando: string, posicao: string, fps: string, id: string }
+export struct ItemJogo { mapa: string, tom: int, placar: string, venceu: bool, rating: string, kd: string, numeros: string, adr: string, hs: string, quando: string, posicao: string, fps: string, id: string }
 /// Treino em andamento.
 export struct ItemFoco { titulo: string, nota: string, antes: string, agora: string, alvo: string, parte: float, melhorou: bool, chegou: bool }
 // Uma partida aberta
@@ -51,7 +51,6 @@ export global Ponte {
     in property <bool> recado-ruim;
     in property <bool> ocupado;
     /// Nome do anticheat aberto, ou vazio.
-    in property <string> anticheat;
     callback fechar-recado;
     callback abrir-link(string);
 
@@ -62,11 +61,8 @@ export global Ponte {
     callback jogar;
 
     // placar
-    in property <[Checagem]> favor;
     in property <[Checagem]> contra;
     in property <[Checagem]> avisos;
-    in property <string> cpu; in property <string> gpu; in property <string> ram;
-    in property <float> cpu-v; in property <float> gpu-v; in property <float> ram-v;
     in property <[string]> maquina;
     callback resolver(string);
     callback rever;
@@ -80,7 +76,7 @@ export global Ponte {
     in property <string> pc-texto; in property <bool> pc-bom;
 
     // otimização
-    in property <[ItemPerfil]> perfis; in property <int> perfil-uso: -1;
+    in property <[ItemPerfil]> perfis;
     in property <int> ot-ver: 3;
     in property <bool> tem-volta;
     callback por-perfil(int); callback ver-perfil(int);
@@ -94,7 +90,7 @@ export global Ponte {
     in property <image> mv-quadro; in property <image> mv-antes; in property <int> mv-troca;
     in property <image> mv-lupa;
     in property <[ItemMapa]> mv-mapas; in property <int> mv-mapa;
-    in property <int> mv-area; in property <int> mv-areas;
+    in property <int> mv-areas;
     in property <bool> mv-inimigo: true; in property <bool> mv-arma: true; in property <bool> mv-hud: true;
     in property <string> mv-estado; in property <string> mv-codigo;
     callback mv-abrir; callback mv-fechar;
@@ -134,7 +130,6 @@ export global Ponte {
     in property <[ItemOpcao]> video;
     in property <[string]> predefs;
     in property <int> predef: -1;
-    in property <string> predef-resumo;
     in property <bool> video-mudou;
     callback por-video(int, int);
     callback por-predef(int);
@@ -164,7 +159,6 @@ export global Ponte {
     in-out property <int> pro;
     in property <ItemPro> minha-mira;
     in property <string> pro-em-uso;
-    in property <string> minha-data;
     in property <bool> pro-mira; in property <bool> pro-sens; in property <bool> pro-visao; in property <bool> pro-video; in property <bool> pro-tela;
     in-out property <string> meu-dpi;
     in property <string> sens-convertida;
@@ -185,9 +179,9 @@ export global Ponte {
     in-out property <string> fc-chave;
     in-out property <string> fc-nick-pedido;
     in property <string> fc-nick; in property <string> fc-nivel; in property <string> fc-elo;
-    in property <string> fc-falta; in property <float> fc-parte;
+    in property <string> fc-falta;
     in property <image> fc-foto; in property <bool> fc-tem-foto; in property <string> fc-inicial;
-    in property <string> fc-lido; in property <string> fc-sub; in property <string> fc-total; in property <string> fc-quantas;
+    in property <string> fc-lido; in property <string> fc-sub;
     // recorte
     in property <[string]> fc-modos; in property <int> fc-modo;
     in property <[string]> fc-nomes-mapas; in property <int> fc-mapa;
@@ -195,7 +189,7 @@ export global Ponte {
     in property <bool> fc-vazio;
     callback fc-filtrar(int, int);                // qual lista, qual item
     // destaque
-    in property <string> fc-rating; in property <float> fc-rating-parte;
+    in property <string> fc-rating;
     in property <string> fc-faixa; in property <string> fc-rating-dez;
     in property <string> fc-vitorias;
     in property <[string]> fc-modelos: ["FACEIT", "HLTV 3.0"]; in property <int> fc-modelo; in property <string> fc-modelo-dica;

@@ -26,7 +26,6 @@ mod sessao;
 mod sistema;
 mod tela;
 mod treino;
-mod turbo;
 mod visor;
 mod vpk;
 mod win;
@@ -35,6 +34,7 @@ slint::include_modules!();
 
 use config::Config;
 use motor::Ordem;
+use sessao::Sessao;
 use std::sync::{Arc, Mutex, mpsc};
 
 fn janela(ui: &App) -> Option<windows_sys::Win32::Foundation::HWND> {
@@ -115,19 +115,18 @@ fn main() {
         return captura::rodar(&args[1..]);
     }
 
-    let Some(instancia) = win::Instancia::unica(if tem("--aguardar") { 8000 } else { 0 }) else { return };
+    let Some(instancia) = win::Instancia::unica() else { return };
     let ui = App::new().expect("não foi possível criar a janela");
     let cfg = Arc::new(Mutex::new(Config::abrir()));
     let (tx, rx) = mpsc::channel();
     let jogo = cs2::localizar();
-    let retrato = tela::retrato(jogo.clone());
     let pasta = jogo.as_ref().map(|j| j.pasta.clone());
     let _estado = tela::montar(&ui, cfg.clone(), tx.clone(), jogo, sistema::maquina(), medidor::abrir());
 
     let motor = {
         let cfg = cfg.clone();
         std::thread::spawn(move || {
-            motor::rodar(cfg, rx, pasta, retrato, anticheat::situacao, |ev| {
+            motor::rodar(cfg, rx, pasta, anticheat::situacao, Sessao::iniciar, |ev| {
                 let _ = slint::invoke_from_event_loop(move || tela::tratar_evento(ev));
             })
         })

@@ -1,6 +1,6 @@
 import { Tema, Curva } from "tema.slint";
 import { Ponte, ItemPro } from "dados.slint";
-import { Titulo, Corpo, Nota, Botao, Chave, Campo, Painel, Mira, Cabeca, Ajuda, Entrada, Segmento, Icone } from "pecas.slint";
+import { Nota, Botao, Chave, Campo, Mira, Cabeca, Ajuda, Entrada, Segmento, Icone } from "pecas.slint";
 import { Rolagem } from "paginas.slint";
 
 component Dado inherits HorizontalLayout {
@@ -30,7 +30,7 @@ component Alvo inherits Rectangle {
 
 /// Uma linha da tabela. As colunas do meio têm largura fixa e as duas primeiras dividem o resto.
 component Colunas inherits HorizontalLayout {
-    in property <ItemPro> p; in property <color> fg; in property <color> ap; in property <bool> forte; in property <bool> tem-mira: true;
+    in property <ItemPro> p; in property <color> fg; in property <color> ap; in property <bool> forte;
     padding-left: 18px; padding-right: 18px; spacing: 14px;
     VerticalLayout { alignment: center; Alvo { p: root.p; } }
     Text { text: root.p.nome; font-size: 15px; font-weight: 700; color: root.fg; vertical-alignment: center; horizontal-stretch: 3; min-width: 0px; preferred-width: 130px; overflow: elide; }

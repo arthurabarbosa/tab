@@ -724,7 +724,7 @@ pub fn executar(passos: Vec<Passo>, c: &Contexto) -> Vec<String> {
         let _ = std::fs::create_dir_all(&pasta);
         let _ = std::fs::remove_file(pasta.join(ARQ_RESPOSTA));
         let args: Vec<_> = adm.iter().map(Passo::arg).collect();
-        match win::rodar_elevado(&format!("--ajudante \"{}\" {}", pasta.display(), args.join(" ")), true) {
+        match win::rodar_elevado(&format!("--ajudante \"{}\" {}", pasta.display(), args.join(" "))) {
             Ok(()) => erros.extend(win::ler_json::<Vec<String>>(ARQ_RESPOSTA).unwrap_or_else(|| vec!["o ajudante não respondeu".into()])),
             Err(e) => erros.push(e),
         }

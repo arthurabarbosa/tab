@@ -244,6 +244,8 @@ pub fn hud_atual(j: &Jogo) -> Hud {
 /// Grava com cópia de segurança. O jogo precisa estar fechado: ao sair, ele reescreve os arquivos.
 pub fn gravar(j: &Jogo, novo: &Edicao, base: &Edicao) -> Result<(), String> {
     let (jogador, maquina) = novo.trocas(base);
+    // Só grava depois de conferir os dois: nada fica salvo pela metade.
+    let mut prontos = vec![];
     for (p, trocas) in [(j.arq_jogador(), jogador), (j.arq_maquina(), maquina)] {
         if trocas.is_empty() { continue }
         let p = p.ok_or("Abra o CS2 uma vez nesta conta antes.")?;
@@ -252,9 +254,9 @@ pub fn gravar(j: &Jogo, novo: &Edicao, base: &Edicao) -> Result<(), String> {
             if c.valor(k).is_none() { return Err(format!("O CS2 ainda não gravou {k}. Mude essa opção uma vez no jogo e tente de novo.")) }
             c.trocar(k, v);
         }
-        c.salvar(&p)?;
+        prontos.push((c, p));
     }
-    Ok(())
+    prontos.iter().try_for_each(|(c, p)| c.salvar(p))
 }
 
 #[cfg(test)]

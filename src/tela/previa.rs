@@ -126,7 +126,6 @@ impl Estado {
         p.set_mv_monitor_l(t.monitor.0 as f32);
         p.set_mv_dpi(ui.window().scale_factor());
         p.set_mv_mapa(self.visor.mapa as i32);
-        p.set_mv_area(self.visor.area as i32);
         p.set_mv_areas(self.visor.areas.get(self.visor.mapa).map_or(0, |a| a.len()) as i32);
         p.set_mv_inimigo(self.visor.inimigo);
         p.set_mv_arma(self.visor.arma);
@@ -376,14 +375,12 @@ pub fn ligar(ui: &App, estado: &Rc<RefCell<Estado>>) {
         let ui = e.ui();
         let p = ui.global::<Ponte>();
         p.set_mv_mapa(i);
-        p.set_mv_area(0);
         p.set_mv_areas(e.visor.areas[i as usize].len() as i32);
         e.buscar_fundo();
     });
     ao!(on_mv_outra_area, |e| {
         let n = e.visor.areas.get(e.visor.mapa).map_or(1, |a| a.len().max(1));
         e.visor.area = (e.visor.area + 1) % n;
-        e.ui().global::<Ponte>().set_mv_area(e.visor.area as i32);
         e.buscar_fundo();
     });
 
@@ -414,6 +411,7 @@ pub fn ligar(ui: &App, estado: &Rc<RefCell<Estado>>) {
                 (e.visor.base, e.visor.fonte) = (Some(a), 0);
                 e.mostrar_editor();
                 e.mostrar_pros();
+                e.pintar_mira();
                 e.recado("Salvo no CS2. Vale na próxima vez que o jogo abrir; os arquivos anteriores estão em backups.", false);
             }
             Err(m) => e.recado(&m, true),

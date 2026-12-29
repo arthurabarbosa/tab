@@ -10,12 +10,10 @@ use crate::{
     demo, energia, faceit, medidor, partida, perfis::{self, PERFIS}, quadro, sala, treino, visor,
     mira::{self, Mira},
     medidor::Medicao,
-    motor::{Evento, Ordem, Situacao},
+    motor::{Evento, Ordem},
     placar::{self, Lado, gb},
     pros::{self, Minha, PROS},
-    sistema::{Maquina, Uso},
-    turbo,
-
+    sistema::Maquina,
     win, *,
 };
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -126,25 +124,6 @@ fn linhas(texto: &str) -> ModelRc<ItemLinha> {
     }).collect())
 }
 
-/// Retrato da máquina guardado junto de cada medição.
-pub fn retrato(jogo: Option<Jogo>) -> crate::motor::Retrato {
-    Arc::new(move || {
-        let c = contexto(jogo.as_ref());
-        let ligados = ajustes::CATALOGO.iter().filter(|a| a.estado(&c) == EstadoAjuste::Ligado).map(|a| a.id.to_string()).collect();
-        let v = jogo.as_ref().and_then(|j| Chaves::video(&j.arq_video()?));
-        (ligados, v.map_or(String::new(), |v| descrever_video(&v)))
-    })
-}
-
-/// "Resolução=1440×1080;Suavização=MSAA 2×;..."
-fn descrever_video(v: &Chaves) -> String {
-    cs2::OPCOES.iter().filter_map(|o| {
-        let x = v.valores(o.chaves)?;
-        let nome = o.escolhas.iter().find(|e| e.0 == x).map_or(x.clone(), |e| e.1.to_string());
-        Some(format!("{}={nome}", o.nome))
-    }).collect::<Vec<_>>().join(";")
-}
-
 fn contexto(jogo: Option<&Jogo>) -> Contexto {
     Contexto {
         cs2_exe: jogo.map(|j| j.exe.to_string_lossy().into()),
@@ -248,7 +227,7 @@ impl Estado {
         let ui = self.ui();
         let p = ui.global::<Ponte>();
         let c = self.cfg.lock().unwrap();
-        let minha = Minha::abrir();
+        let minha = self.jogo.as_ref().and_then(Minha::abrir);
         let em_uso = minha.as_ref().map_or("", |m| m.em_uso.as_str());
         p.set_pros(trocar(p.get_pros(), PROS.iter().map(|x| {
             let v = x.video();
@@ -279,7 +258,6 @@ impl Estado {
         if let (1, Some(eu)) = (p.get_pros_modo(), edpi) { ordem.sort_by(|a, b| (PROS[*a].edpi() - eu).abs().total_cmp(&(PROS[*b].edpi() - eu).abs())) }
         p.set_pros_lista(trocar(p.get_pros_lista(), ordem.into_iter().map(|i| i as i32).collect()));
         p.set_pro_em_uso(em_uso.into());
-        p.set_minha_data(minha.map_or(String::new(), |m| quando(m.quando)).into());
         let q = c.partes;
         p.set_pro_mira(q.mira);
         p.set_pro_sens(q.sens);
@@ -297,6 +275,7 @@ impl Estado {
                 self.ler_video();
                 self.mostrar_pros();
                 self.mostrar_placar();
+                self.pintar_mira();
                 self.recado(ok, false);
             }
             Err(e) => self.recado(&e, true),
@@ -311,6 +290,8 @@ impl Estado {
         let Some(f) = &self.perfil else {
             p.set_fc_elo("".into());
             p.set_fc_estado(0);
+            p.set_fc_aberta(false);
+            self.mostrar_inicio();
             return;
         };
         p.set_fc_estado(2);
@@ -319,10 +300,8 @@ impl Estado {
         p.set_fc_elo(f.elo.to_string().into());
         let prox = faceit::proximo_nivel(f.elo);
         p.set_fc_falta(prox.map_or("Nível máximo".into(), |(n, e)| format!("Faltam {} para o nível {n}", e - f.elo)).into());
-        p.set_fc_parte(faceit::parte_do_nivel(f.elo));
         p.set_fc_lido(format!("Atualizado {}", quando(f.lido)).into());
         p.set_fc_inicial(f.nick.chars().next().map_or(String::new(), |c| c.to_uppercase().collect()).into());
-        p.set_fc_total(plural(f.partidas.len(), "partida", "partidas").into());
         let modelo_rating = self.cfg.lock().unwrap().rating.min(1);
         analise::usar_modelo(modelo_rating);
         p.set_fc_modelos(trocar(p.get_fc_modelos(), analise::MODELOS.iter().map(|m| (*m).into()).collect()));
@@ -357,25 +336,23 @@ impl Estado {
         let recorte = analise::filtrar(tudo, &self.filtro, win::agora());
         let l = &recorte;
         p.set_fc_vazio(l.is_empty());
-        p.set_fc_quantas(l.len().to_string().into());
         let dez = l.len().min(10);
         let casas = |x: f32, c: usize| format!("{x:.c$}");
         let (g, ult) = (analise::resumir(l), analise::resumir(&l[..dez]));
         p.set_fc_sub(format!("Nível {} · ELO {} · {}", f.nivel, f.elo, plural(l.len(), "partida", "partidas")).into());
         p.set_fc_rating(casas(g.rating, 2).into());
-        p.set_fc_rating_parte((g.rating / 2.0).clamp(0.0, 1.0));
         p.set_fc_faixa(analise::faixa(g.rating).into());
         p.set_fc_rating_dez(format!("{:.2} nas últimas {dez}", ult.rating).into());
         p.set_fc_vitorias(format!("{:.0}%", g.vitorias).into());
         let titulo = |j: &faceit::Partida| format!("{} {}:{}, {}", faceit::capitular(&j.mapa), j.placar.0, j.placar.1, quando(j.fim));
         p.set_fc_forma(modelo(l[..dez].iter().rev().map(|j| ItemForma { venceu: j.venceu, titulo: titulo(j).into(), id: j.id.as_str().into() }).collect()));
         let cards = |contas| -> Vec<ItemMetrica> { analise::metricas(l, contas).into_iter().map(|(nome, m)| match m {
-            None => ItemMetrica { nome: nome.into(), valor: "—".into(), dez_x: -1.0, media_x: -1.0, alvo: -1, ..Default::default() },
+            None => ItemMetrica { nome: nome.into(), valor: "—".into(), media_x: -1.0, alvo: -1, ..Default::default() },
             Some(m) => ItemMetrica {
                 nome: nome.into(), valor: casas(m.valor, m.casas).into(), sufixo: m.sufixo.into(),
                 ult: m.dez.map_or(String::new(), |d| format!("{}{}", casas(d, m.casas), m.sufixo)).into(),
                 sobe: m.dez.is_some_and(|d| d >= m.valor), boa: m.dez.is_some_and(|d| (d >= m.valor) != m.inverso),
-                barras: modelo(m.barras), alvo: m.alvo as i32, media_x: m.media_x, dez_x: m.dez_x.unwrap_or(-1.0),
+                barras: modelo(m.barras), alvo: m.alvo as i32, media_x: m.media_x,
             },
         }).collect() };
         p.set_fc_cards(trocar(p.get_fc_cards(), cards(&analise::GERAL)));
@@ -482,7 +459,7 @@ impl Estado {
         p.set_fc_semana(stats(&rc.semana));
         p.set_fc_placar(stats(&rc.placar));
         p.set_fc_jogos(modelo(l.iter().take(100).map(|j| { let r = analise::rating(j); ItemJogo {
-            mapa: faceit::capitular(&j.mapa).into(), sigla: sigla(&j.mapa).into(), placar: format!("{}:{}", j.placar.0, j.placar.1).into(), venceu: j.venceu,
+            mapa: faceit::capitular(&j.mapa).into(), placar: format!("{}:{}", j.placar.0, j.placar.1).into(), venceu: j.venceu,
             tom: if r >= 1.1 { 1 } else if r < 0.9 { -1 } else { 0 },
             rating: casas(r, 2).into(), kd: casas(j.mata / j.morre.max(1.0), 2).into(), numeros: format!("{:.0}-{:.0}", j.mata, j.morre).into(),
             adr: j.adr.map_or("—".into(), |x| format!("{x:.0}")).into(), hs: format!("{:.0}%", j.hs).into(), quando: quando(j.fim).into(),
@@ -653,13 +630,12 @@ impl Estado {
                 muda: velho.as_ref().map_or_else(|| textos(x.muda), |v| v.muda.clone()), fica: velho.as_ref().map_or_else(|| textos(x.fica), |v| v.fica.clone()),
             }
         }).collect()));
-        p.set_perfil_uso(uso.map_or(-1, |i| i as i32));
         p.set_pc_bom(uso.is_some());
         p.set_pc_texto(match uso {
             Some(i) => format!("PC otimizado, perfil {}", PERFIS[i].nome),
             None => format!("{} para o perfil Essencial", match perfis::passos(&PERFIS[0], &self.contexto, &d).len() { 1 => "Falta 1 mudança".into(), n => format!("Faltam {n} mudanças") }),
         }.into());
-        p.set_tem_volta(d.registros.iter().any(|r| !r.desfeito) || turbo::feito().is_some());
+        p.set_tem_volta(d.registros.iter().any(|r| !r.desfeito));
     }
 
     // ------------------------------------------------------------- início
@@ -685,18 +661,22 @@ impl Estado {
         self.pintar_mira();
     }
 
+    fn mapa_da_capa(&self, qual: usize) -> String {
+        self.perfil.as_ref().and_then(|f| if qual == 0 { f.partidas.first() } else { f.partidas.iter().find(|x| Some(&x.id) == self.aberta.as_ref()) }).map_or("mirage".into(), |x| x.mapa.clone())
+    }
+
     /// Imagem de um mapa já no tamanho da tela, com o escuro que deixa o texto legível.
     /// 0 é o fundo do Início (último mapa jogado) e 1 é a partida aberta.
     fn pintar_capa(&self, qual: usize) {
         let ((l, a), Some(j)) = (self.tam_capas[qual], self.jogo.as_ref()) else { return };
         if l < 64 || a < 64 { return }
-        let mapa = self.perfil.as_ref().and_then(|f| if qual == 0 { f.partidas.first() } else { f.partidas.iter().find(|x| Some(&x.id) == self.aberta.as_ref()) }).map_or("mirage".into(), |x| x.mapa.clone());
+        let mapa = self.mapa_da_capa(qual);
         let (pasta, claro) = (j.pasta.clone(), self.cfg.lock().unwrap().tema == 2);
         em_segundo_plano(move || visor::imagem_do_mapa(&pasta, &mapa, true).map(|i| (mapa.clone(), quadro::capa(&i, &mapa, l, a, qual == 0, claro))), move |e, r| {
             let ui = e.ui();
             let p = ui.global::<Ponte>();
             // Outra janela ou outra partida já foi pedida enquanto esta era feita.
-            if e.tam_capas[qual] != (l, a) { return }
+            if e.tam_capas[qual] != (l, a) || r.as_ref().is_some_and(|r| r.0 != e.mapa_da_capa(qual)) { return }
             let i = r.map(|(_, b)| slint::Image::from_rgb8(slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(&b, l as u32, a as u32))).unwrap_or_default();
             if qual == 0 { p.set_in_capa(i) } else { p.set_fc_capa(i) }
         });
@@ -716,25 +696,12 @@ impl Estado {
     pub fn mostrar_placar(&self) {
         let ui = self.ui();
         let p = ui.global::<Ponte>();
-        let itens = placar::avaliar(&self.maquina, &self.contexto, self.jogo.as_ref(), &self.cfg.lock().unwrap());
+        let itens = placar::avaliar(&self.maquina, &self.contexto, self.jogo.as_ref());
         let de = |l: Lado| modelo(itens.iter().filter(|i| i.lado == l).map(|i| Checagem {
-            nome: i.nome.as_str().into(), texto: i.texto.as_str().into(), acao: i.acao.into(), alvo: i.alvo.as_str().into(), contra: l == Lado::Contra,
+            nome: i.nome.as_str().into(), texto: i.texto.as_str().into(), acao: i.acao.into(), alvo: i.alvo.as_str().into(),
         }).collect());
-        p.set_favor(de(Lado::Favor));
         p.set_contra(de(Lado::Contra));
         p.set_avisos(de(Lado::Aviso));
-    }
-
-    pub fn mostrar_uso(&self, u: Uso) {
-        let ui = self.ui();
-        let p = ui.global::<Ponte>();
-        let t = |x: f32| SharedString::from(format!("{x:.0}%"));
-        p.set_cpu(t(u.cpu));
-        p.set_cpu_v(u.cpu / 100.0);
-        p.set_gpu(u.gpu.map_or("sem leitura".into(), t));
-        p.set_gpu_v(u.gpu.unwrap_or(0.0) / 100.0);
-        p.set_ram(t(u.ram));
-        p.set_ram_v(u.ram / 100.0);
     }
 
     fn mostrar_ajustes(&mut self) {
@@ -841,19 +808,17 @@ impl Estado {
                 }).collect()),
             }
         }).collect());
-        let i = cs2::PREDEFINICOES.iter().position(|d| v.bate(d));
-        p.set_predef(i.map_or(-1, |i| i as i32));
-        p.set_predef_resumo(i.map_or("Combinação sua. As predefinições não mexem na resolução.", |i| cs2::PREDEFINICOES[i].resumo).into());
+        p.set_predef(cs2::PREDEFINICOES.iter().position(|d| v.bate(d)).map_or(-1, |i| i as i32));
         p.set_video_mudou(v != s);
     }
 
     // ------------------------------------------------------------- jogo
 
-    pub fn jogando(&self, s: &Situacao) {
+    pub fn jogando(&self, segundos: u64) {
         let ui = self.ui();
         let p = ui.global::<Ponte>();
         p.set_em_jogo(true);
-        p.set_jogo_tempo(duracao(s.segundos).into());
+        p.set_jogo_tempo(duracao(segundos).into());
     }
 
     fn argumentos(&self) -> String {
@@ -873,11 +838,6 @@ impl Estado {
         let c = self.cfg.lock().unwrap();
         win::gravar_atomico(&j.cfg.join(cs2::TAB_CFG), cs2::montar_cfg(&c.fps_max, c.telemetria, &c.cfg_extra).as_bytes())
     }
-}
-
-/// Três letras do mapa, como nos placares de campeonato.
-fn sigla(mapa: &str) -> String {
-    match mapa { "dust2" => "D2".into(), "inferno" => "INF".into(), "ancient" => "ANC".into(), "anubis" => "ANB".into(), m => m.chars().take(3).collect::<String>().to_uppercase() }
 }
 
 /// Onde está o primeiro número de um texto, quanto vale e quantas casas mostra.
@@ -985,12 +945,13 @@ fn imagem((b, l, a): (Vec<u8>, u32, u32)) -> slint::Image {
 /// Abre a página da partida e espera a demo chegar em Downloads. Se ela já está na pasta do
 /// CS2, copia o comando que a abre.
 fn baixar_demo(e: &mut Estado) {
-    let Some((id, nome)) = e.perfil.as_ref().zip(e.aberta.as_ref()).and_then(|(f, id)| f.partidas.iter().find(|x| x.id == *id)).map(|j| (j.id.clone(), demo::nome(&j.mapa, &j.id))) else { return };
+    let Some((id, nome, fim)) = e.perfil.as_ref().zip(e.aberta.as_ref()).and_then(|(f, id)| f.partidas.iter().find(|x| x.id == *id)).map(|j| (j.id.clone(), demo::nome(&j.mapa, &j.id), j.fim)) else { return };
     let Some(jogo) = e.jogo.as_ref().map(|j| j.pasta.clone()) else { e.recado("Instale o CS2 para assistir à demo.", true); return };
     if demo::pronta(&jogo, &nome) {
         if win::copiar(&demo::comando(&nome)) { e.recado("Comando copiado. Abra o console do CS2, cole e aperte Enter para assistir.", false) }
         return;
     }
+    if !demo::existe(fim, win::agora()) { e.recado("A FACEIT só guarda a demo por 30 dias, e essa partida é mais antiga.", true); return }
     if !faceit::id_de_partida(&id) || id.len() < 10 { e.recado("Essa partida não tem página na FACEIT.", true); return }
     win::abrir(&format!("https://www.faceit.com/pt/cs2/room/{id}"));
     let Some(pasta) = win::downloads() else { return };
@@ -998,7 +959,7 @@ fn baixar_demo(e: &mut Estado) {
     e.recado("Clique em Baixar demo na página que abriu. Quando ela chegar em Downloads, o tab deixa pronta para o CS2.", false);
     e.mostrar_partida();
     let (qual, n) = (id.clone(), nome.clone());
-    em_segundo_plano(move || demo::esperar(&pasta, &jogo, &qual, &n, || false), move |e, r| {
+    em_segundo_plano(move || demo::esperar(&pasta, &jogo, &qual, &n), move |e, r| {
         e.demos.lock().unwrap().retain(|x| *x != id);
         match r {
             Ok(()) => e.recado("Demo pronta. Na partida, clique em Assistir para copiar o comando do console.", false),
@@ -1126,9 +1087,7 @@ pub fn tratar_evento(ev: Evento) {
     com_estado(|e| {
         let ui = e.ui();
         match ev {
-            Evento::Uso(u) => e.mostrar_uso(u),
-            Evento::Jogando(s) => e.jogando(&s),
-            Evento::Anticheat(a) => ui.global::<Ponte>().set_anticheat(a.unwrap_or("").into()),
+            Evento::Jogando(s) => e.jogando(s),
             Evento::Comecou => {
                 if e.cfg.lock().unwrap().esconder {
                     crate::esconder(&ui);
@@ -1251,20 +1210,6 @@ pub fn montar(ui: &App, cfg: Arc<Mutex<Config>>, ordens: Sender<Ordem>, jogo: Op
     ao!(on_desfazer, |e, id| aplicar_passos(&e, vec![Passo::Desfazer(id as u64)], "Desfeito.".into()));
     ao!(on_desfazer_tudo, |e| {
         let v: Vec<_> = Diario::abrir().registros.iter().rev().filter(|r| !r.desfeito).map(|r| Passo::Desfazer(r.id)).collect();
-        let ocupado = e.ui().global::<Ponte>().get_ocupado();
-        if turbo::feito().is_some() && !ocupado {
-            // Quem usou o botão das versões antigas tem também o plano e o vídeo para devolver.
-            if !liberado(&e) { return }
-            e.ui().global::<Ponte>().set_ocupado(true);
-            let (c, j) = (e.contexto.clone(), e.jogo.clone());
-            em_segundo_plano(move || { let mut r = turbo::desfazer(&c, j.as_ref()); let resto = Diario::abrir().registros.iter().rev().filter(|r| !r.desfeito).map(|r| Passo::Desfazer(r.id)).collect(); r.extend(ajustes::executar(resto, &c)); r }, |e, erros| {
-                e.ui().global::<Ponte>().set_ocupado(false);
-                e.ler_video();
-                e.reler();
-                if erros.is_empty() { e.recado("Tudo que o tab mudou voltou ao que era.", false) } else { e.recado(&format!("Nem tudo deu certo. {}.", erros.join(". ")), true) }
-            });
-            return;
-        }
         if v.is_empty() { e.recado("Não há nada para desfazer.", false) }
         aplicar_passos(&e, v, "Tudo que o tab mudou voltou ao que era.".into());
     });
@@ -1315,7 +1260,7 @@ pub fn montar(ui: &App, cfg: Arc<Mutex<Config>>, ordens: Sender<Ordem>, jogo: Op
                         let (a, b) = (de.valor(k)?, para.valor(k)?);
                         (a != b).then(|| (k.to_string(), a.to_string(), b.to_string()))
                     }).collect();
-                    pros::acompanhar(&trocas);
+                    if let Some(j) = &e.jogo { pros::acompanhar(j, &trocas) }
                 }
                 e.video_salvo = e.video.clone();
                 e.mostrar_video();
@@ -1507,7 +1452,7 @@ pub fn montar(ui: &App, cfg: Arc<Mutex<Config>>, ordens: Sender<Ordem>, jogo: Op
     ao!(on_fc_atualizar, |e, f| atualizar_faceit(&mut e, f));
     ao!(on_fc_esquecer, |e| {
         let r = faceit::esquecer();
-        (e.perfil, e.rival) = (None, None);
+        (e.perfil, e.rival, e.aberta) = (None, None, None);
         e.pessoas.clear();
         e.pedidos.clear();
         e.mostrar_faceit();
@@ -1518,6 +1463,9 @@ pub fn montar(ui: &App, cfg: Arc<Mutex<Config>>, ordens: Sender<Ordem>, jogo: Op
         let ui = e.ui();
         ui.global::<Tema>().set_nome(i);
         e.mudar_cfg(|c| c.tema = i);
+        // As capas trazem o escuro ou o claro do tema já misturado.
+        e.pintar_capa(0);
+        if e.aberta.is_some() { e.pintar_capa(1) }
         crate::pintar_titulo(&ui);
     });
 
@@ -1538,7 +1486,6 @@ mod testes {
         assert_eq!(tracar(&[vec![1.0], vec![]], 0, 100.0, 40.0), "");
         assert_eq!((com_numero("73%", 12.4), com_numero("1.32", 0.5), com_numero("—", 3.0), com_numero("ELO 1374.", 9.0)), ("12%".into(), "0.50".into(), "—".into(), "ELO 9.".into()));
         assert_eq!((primeiro_numero("73.5%").map(|x| x.1), primeiro_numero("1.2.3").is_none(), primeiro_numero("").is_none()), (Some(73.5), true, true));
-        assert_eq!((sigla("dust2"), sigla("mirage")), ("D2".into(), "MIR".into()));
     }
 
     #[test]

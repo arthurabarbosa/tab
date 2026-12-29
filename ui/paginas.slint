@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tema, Curva } from "tema.slint";
 import { Ponte, Checagem, ItemAjuste, ItemLinha, ItemPerfil, ItemOpcao } from "dados.slint";
-import { Titulo, Corpo, Nota, Botao, Chave, Segmento, Seletor, Campo, Painel, Divisa, Selo, Peso, Ajeite, Cabeca, Ajuda, Entrada, Gaveta, Conta, Icone } from "pecas.slint";
+import { Titulo, Corpo, Nota, Botao, Chave, Segmento, Campo, Painel, Divisa, Selo, Peso, Ajeite, Cabeca, Ajuda, Entrada, Gaveta, Conta, Icone } from "pecas.slint";
 
 export component Rolagem inherits ScrollView {
     in property <length> topo: 32px;
@@ -66,7 +66,7 @@ component Coluna inherits Rectangle {
             if !p.em-uso: Botao { height: 48px; ativo: !Ponte.ocupado; texto: Ponte.ocupado ? "Aplicando…" : "Usar " + p.nome; clicado => { Ponte.por-perfil(root.i); } }
             tq := TouchArea {
                 height: 20px; enabled: !p.em-uso; mouse-cursor: p.em-uso ? default : pointer; clicked => { Ponte.ver-perfil(root.i); root.ver(); }
-                Text { text: p.em-uso ? "" : (p.faltam == 1 ? "Troca 1 coisa" : "Troca " + p.faltam + " coisas") + (p.reinicia ? " e pede para reiniciar" : ""); font-size: 13px; color: tq.has-hover ? root.fg : root.ap; animate color { duration: Tema.rapido; } }
+                Text { text: p.em-uso ? "" : p.faltam == 0 ? "Você já tem tudo dele" : (p.faltam == 1 ? "Troca 1 coisa" : "Troca " + p.faltam + " coisas") + (p.reinicia ? " e pede para reiniciar" : ""); font-size: 13px; color: tq.has-hover ? root.fg : root.ap; animate color { duration: Tema.rapido; } }
             }
         }
     }

@@ -735,9 +735,8 @@ pub struct Metrica {
     pub barras: Vec<f32>,
     /// Coluna em que a média cai
     pub alvo: usize,
-    /// Onde ficam a média e as últimas 10 no eixo, de 0 a 1
+    /// Onde fica a média no eixo, de 0 a 1
     pub media_x: f32,
-    pub dez_x: Option<f32>,
 }
 
 pub const COLUNAS: usize = 14;
@@ -815,7 +814,7 @@ fn metrica(l: &[Partida], c: &Conta) -> Option<Metrica> {
     }
     let topo = barras.iter().copied().fold(0.001, f32::max);
     barras.iter_mut().for_each(|b| *b /= topo);
-    Some(Metrica { nome: c.0, valor, dez, casas: c.2, sufixo: c.3, inverso: c.4, barras, alvo: coluna(valor), media_x: x(valor), dez_x: dez.map(x) })
+    Some(Metrica { nome: c.0, valor, dez, casas: c.2, sufixo: c.3, inverso: c.4, barras, alvo: coluna(valor), media_x: x(valor) })
 }
 
 /// Rótulo do rating. 1.00 é a média da fórmula.

@@ -20,9 +20,6 @@ pub struct Medicao {
     pub media: f32,
     pub p1: f32,
     pub quadros: u32,
-    /// Ajustes ligados na hora, para comparar o que mudou.
-    pub ajustes: Vec<String>,
-    pub video: String,
 }
 
 /// "12/27 00:31:07 [VProf] ..." → segundos desde 1970, no ano dado. O log não traz o ano.
@@ -53,7 +50,7 @@ pub fn ler(texto: &str, agora: u64) -> Vec<Medicao> {
             quadros = numero(l, "Summary of ").unwrap_or(0.0) as u32;
         } else if l.contains("Avg=") && let (Some(media), Some(p1)) = (numero(l, "Avg="), numero(l, "P1=")) && media < 100_000.0 && p1 <= media {
             let quando = hora(l, ano).map(|t| if t > agora + 86400 { hora(l, ano - 1).unwrap_or(agora) } else { t }).unwrap_or(agora);
-            v.push(Medicao { quando, segundos: (quadros as f32 / media) as u32, mapa: mapa.clone(), media, p1, quadros, ..Default::default() });
+            v.push(Medicao { quando, segundos: (quadros as f32 / media) as u32, mapa: mapa.clone(), media, p1, quadros });
             quadros = 0;
         }
     }
@@ -80,15 +77,11 @@ fn texto_do_log(p: &Path) -> Option<(String, u64)> {
 }
 
 /// Junta o que há de novo. Relatório repetido (mesmos números e quadros) não entra de novo.
-pub fn juntar(todas: &mut Vec<Medicao>, novas: Vec<Medicao>, retrato: &dyn Fn() -> (Vec<String>, String)) -> usize {
+pub fn juntar(todas: &mut Vec<Medicao>, novas: Vec<Medicao>) -> usize {
     let antes = todas.len();
-    for mut n in novas {
+    for n in novas {
         if todas.iter().any(|m| (m.media, m.p1, m.quadros) == (n.media, n.p1, n.quadros)) {
             continue;
-        }
-        // O retrato é de agora: só vale para o que acabou de acontecer.
-        if win::agora().saturating_sub(n.quando) < 12 * 3600 {
-            (n.ajustes, n.video) = retrato();
         }
         todas.push(n);
     }
@@ -99,9 +92,9 @@ pub fn juntar(todas: &mut Vec<Medicao>, novas: Vec<Medicao>, retrato: &dyn Fn() 
     n
 }
 
-pub fn recolher(jogo: &Path, retrato: &dyn Fn() -> (Vec<String>, String)) -> usize {
+pub fn recolher(jogo: &Path) -> usize {
     let mut todas = abrir();
-    let n = arquivos(jogo).iter().filter_map(|p| texto_do_log(p)).map(|(t, q)| juntar(&mut todas, ler(&t, q), retrato)).sum();
+    let n = arquivos(jogo).iter().filter_map(|p| texto_do_log(p)).map(|(t, q)| juntar(&mut todas, ler(&t, q))).sum();
     if n > 0 {
         let _ = salvar(&todas);
     }
@@ -150,8 +143,7 @@ mod testes {
     #[test]
     fn nao_repete_relatorio() {
         let mut t = vec![];
-        let r = || (vec!["usb".to_string()], String::new());
-        assert_eq!(juntar(&mut t, ler(LOG, win::agora()), &r), 1);
-        assert_eq!(juntar(&mut t, ler(LOG, win::agora()), &r), 0);
+        assert_eq!(juntar(&mut t, ler(LOG, win::agora())), 1);
+        assert_eq!(juntar(&mut t, ler(LOG, win::agora())), 0);
     }
 }

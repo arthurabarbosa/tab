@@ -3,15 +3,14 @@
 //! abertura do tab devolve o que faltou.
 
 use crate::{
-    config::{Config, PlanoSessao, Trato},
-    energia,
-    sistema::protegido,
-    win,
+    energia, win,
 };
 use serde::{Deserialize, Serialize};
 use windows_sys::Win32::System::Threading::{IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS};
 
 const ARQ: &str = "sessao.json";
+/// Ficam por último na fila da CPU enquanto o jogo roda.
+const EM_ECONOMIA: [&str; 8] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "onedrive.exe"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Sessao {
@@ -19,55 +18,37 @@ pub struct Sessao {
     plano: Option<(String, String)>,
     /// (pid, nascimento, prioridade de antes)
     contidos: Vec<(u32, u64, u32)>,
-    #[serde(skip)]
-    pub fechados: usize,
 }
 
-/// Qual plano usar na sessão, se for para trocar.
-pub fn plano_alvo(p: &PlanoSessao, atual: &str, existentes: &[String]) -> Option<String> {
-    let alvo = match p {
-        PlanoSessao::Manter => return None,
-        PlanoSessao::Fixo(id) => id.as_str(),
-        PlanoSessao::Auto if [energia::EQUILIBRADO, energia::ECONOMIA].contains(&atual) => energia::ALTO,
-        PlanoSessao::Auto => return None,
-    };
-    (alvo != atual && existentes.iter().any(|e| e == alvo)).then(|| alvo.into())
+/// Sobe para Alto desempenho só se o plano atual for equilibrado ou econômico.
+fn plano_alvo(atual: &str, existentes: &[String]) -> Option<&'static str> {
+    ([energia::EQUILIBRADO, energia::ECONOMIA].contains(&atual) && existentes.iter().any(|e| e == energia::ALTO)).then_some(energia::ALTO)
 }
 
 impl Sessao {
     /// Com anticheat aberto, só o plano de energia: nenhum outro processo é tocado.
-    pub fn iniciar(cfg: &Config, anticheat: bool) -> Sessao {
-        let mut s = Sessao::default();
-        let ids: Vec<_> = energia::planos().into_iter().map(|p| p.id).collect();
-        if let Some(antes) = energia::ativo()
-            && let Some(novo) = plano_alvo(&cfg.plano, &antes, &ids)
-        {
-            s.plano = Some((antes, novo.clone()));
+    pub fn iniciar(economia: bool, anticheat: bool) -> Sessao {
+        // Se a anterior não terminou direito, o que falta devolver segue nesta: programas em
+        // economia e o plano de energia de antes.
+        let mut s = Sessao::pendente().unwrap_or_default();
+        let (ativo, ids) = (energia::ativo(), energia::planos().into_iter().map(|p| p.id).collect::<Vec<_>>());
+        if s.plano.as_ref().is_some_and(|p| Some(&p.1) != ativo.as_ref()) { s.plano = None }
+        if let Some(antes) = ativo && let Some(novo) = plano_alvo(&antes, &ids) {
+            s.plano = Some((antes, novo.into()));
             s.salvar();
-            if energia::ativar(&novo).is_err() {
+            if energia::ativar(novo).is_err() {
                 s.plano = None;
             }
         }
-        if anticheat {
-            return s;
-        }
-        for p in win::processos() {
-            if cfg.programas.get(&p.nome) == Some(&Trato::Fechar) && !protegido(&p.nome) {
-                win::pedir_fechamento(p.pid);
-                s.fechados += 1;
-            }
-        }
-        s.conter(cfg);
+        if economia && !anticheat { s.conter() }
         s
     }
 
-    /// Põe em economia os programas escolhidos. Chamado de novo durante o jogo,
-    /// porque navegador abre processo novo o tempo todo.
-    pub fn conter(&mut self, cfg: &Config) {
-        if !cfg.economia { return }
+    /// Chamado de novo durante o jogo, porque navegador abre processo novo o tempo todo.
+    pub fn conter(&mut self) {
         let novos: Vec<_> = win::processos()
             .into_iter()
-            .filter(|p| cfg.programas.get(&p.nome) == Some(&Trato::Economia) && !protegido(&p.nome))
+            .filter(|p| EM_ECONOMIA.contains(&p.nome.as_str()))
             .filter_map(|p| Some((p.pid, win::nascimento(p.pid)?, win::prioridade(p.pid)?)))
             .filter(|n| !self.contidos.iter().any(|c| (c.0, c.1) == (n.0, n.1)))
             .collect();
@@ -77,13 +58,6 @@ impl Sessao {
         self.contidos.extend(&novos);
         self.salvar();
         self.contidos.retain(|c| !novos.contains(c) || win::eficiencia(c.0, true, IDLE_PRIORITY_CLASS));
-    }
-
-    pub fn contidos(&self) -> usize {
-        self.contidos.len()
-    }
-    pub fn trocou_plano(&self) -> bool {
-        self.plano.is_some()
     }
 
     /// Se ainda houver anticheat, devolve o plano agora e guarda os programas para depois.
@@ -121,18 +95,38 @@ impl Sessao {
 mod testes {
     use super::*;
 
+    /// Os testes daqui usam o mesmo `sessao.json`: um por vez.
+    fn pendente_de_teste() -> std::sync::MutexGuard<'static, ()> {
+        static UM: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        UM.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn escolha_do_plano() {
         let v: Vec<String> = [energia::EQUILIBRADO, energia::ALTO, "meu"].map(Into::into).into();
-        assert_eq!(plano_alvo(&PlanoSessao::Auto, energia::EQUILIBRADO, &v).as_deref(), Some(energia::ALTO));
-        assert_eq!(plano_alvo(&PlanoSessao::Auto, "meu", &v), None);
-        assert_eq!(plano_alvo(&PlanoSessao::Manter, energia::EQUILIBRADO, &v), None);
-        assert_eq!(plano_alvo(&PlanoSessao::Fixo("sumiu".into()), "meu", &v), None);
+        assert_eq!(plano_alvo(energia::EQUILIBRADO, &v), Some(energia::ALTO));
+        assert_eq!((plano_alvo("meu", &v), plano_alvo(energia::ALTO, &v), plano_alvo(energia::EQUILIBRADO, &[])), (None, None, None));
+    }
+
+    /// Só navegador e parecidos: nem o jogo, nem a Steam, nem anticheat.
+    #[test]
+    fn economia_nao_toca_no_jogo() {
+        assert!(EM_ECONOMIA.iter().all(|n| !["cs2", "steam.exe", "faceit", "gcac", "gamersclub", "esportal", "easyanticheat", "vgc", "vgtray"].iter().any(|x| n.starts_with(x))));
+    }
+
+    #[test]
+    fn programas_guardados_com_anticheat_nao_se_perdem() {
+        let _vez = pendente_de_teste();
+        Sessao { contidos: vec![(1, 2, 3)], plano: None }.terminar(true);
+        assert_eq!(Sessao::pendente().unwrap().contidos, [(1, 2, 3)]);
+        Sessao::pendente().unwrap().terminar(false);
+        assert!(Sessao::pendente().is_none());
     }
 
     /// Usa um processo descartável criado aqui mesmo.
     #[test]
     fn economia_vai_e_volta() {
+        let _vez = pendente_de_teste();
         let mut f = win::comando("ping").args(["-n", "20", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
         let pid = f.id();
         let antes = win::prioridade(pid).unwrap();

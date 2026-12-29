@@ -102,21 +102,16 @@ export component Icone inherits Rectangle {
         stroke: root.cor; stroke-width: 1.6px; fill: transparent;
         animate stroke { duration: Tema.rapido; }
         commands: root.nome == "casa" ? "M 3 9.5 L 10 3.5 L 17 9.5 V 16.5 H 12.5 V 12.5 H 7.5 V 16.5 H 3 Z"
-            : root.nome == "ajuste" ? "M 3 6 H 11 M 15 6 H 17 M 3 14 H 5 M 9 14 H 17 M 13 4 V 8 M 7 12 V 16"
             : root.nome == "jogo" ? "M 6 6 H 14 A 4 4 0 0 1 17.8 11.2 L 16.9 13.8 A 1.8 1.8 0 0 1 13.7 14.3 L 12.5 13 H 7.5 L 6.3 14.3 A 1.8 1.8 0 0 1 3.1 13.8 L 2.2 11.2 A 4 4 0 0 1 6 6 Z M 6.5 8 V 11 M 5 9.5 H 8"
             : root.nome == "cs2" ? "M 3 4 H 17 V 13 H 3 Z M 7 16.5 H 13 M 10 13 V 16.5"
             : root.nome == "mira" ? "M 10 2 V 7 M 10 13 V 18 M 2 10 H 7 M 13 10 H 18"
             : root.nome == "alvo" ? "M 10 17 A 7 7 0 1 0 10 3 A 7 7 0 0 0 10 17 Z M 10 1.5 V 6.5 M 10 13.5 V 18.5 M 1.5 10 H 6.5 M 13.5 10 H 18.5"
             : root.nome == "raio" ? "M 11 2.5 L 4.5 11 H 10 L 9 17.5 L 15.5 9 H 10 Z"
-            : root.nome == "estrela" ? "M 10 1.8 L 12.5 7.2 L 18.4 7.9 L 14 11.9 L 15.2 17.7 L 10 14.8 L 4.8 17.7 L 6 11.9 L 1.6 7.9 L 7.5 7.2 Z"
             : root.nome == "ok" ? "M 4.5 10.5 L 8.5 14.5 L 15.5 6"
             : root.nome == "nao" ? "M 5 10 H 15"
             : root.nome == "baixa" ? "M 10 3 V 12 M 6 8.5 L 10 12.5 L 14 8.5 M 4 16.5 H 16"
             : root.nome == "taca" ? "M 6 3 H 14 V 7 A 4 4 0 0 1 6 7 Z M 6 4 H 3 V 5 A 3 3 0 0 0 6 8 M 14 4 H 17 V 5 A 3 3 0 0 1 14 8 M 10 11 V 15 M 7 16.5 H 13"
-            : root.nome == "grafico" ? "M 3 15 L 7 10 L 10 13 L 14 6 L 17 10"
-            : root.nome == "nota" ? "M 4 4 H 16 V 16 H 4 Z M 7 8 H 13 M 7 11 H 13"
             : root.nome == "lupa" ? "M 9 14.5 A 5.5 5.5 0 1 0 9 3.5 A 5.5 5.5 0 0 0 9 14.5 Z M 13 13 L 17 17"
-            : root.nome == "gira" ? "M 16 10 A 6 6 0 1 1 14 5.6 M 14.5 2.5 V 6 H 11"
             : root.nome == "desce" ? "M 5 8 L 10 13 L 15 8"
             : root.nome == "vai" ? "M 7.5 4 L 13.5 10 L 7.5 16"
             : root.nome == "volta" ? "M 12.5 4 L 6.5 10 L 12.5 16"
@@ -147,21 +142,6 @@ export component Mira inherits Rectangle {
 }
 
 /// Número grande com nome e variação.
-export component Numero inherits VerticalLayout {
-    in property <string> nome;
-    in property <string> valor;
-    in property <string> delta;
-    in property <bool> boa: true;
-    in property <length> corpo: 34px;
-    alignment: start; spacing: 2px; horizontal-stretch: 1;
-    HorizontalLayout {
-        alignment: start; spacing: 8px;
-        Conta { valor: root.valor; font-size: root.corpo; font-weight: 800; letter-spacing: -1px; color: Tema.texto; }
-        Text { text: root.delta; font-size: 14px; font-weight: 700; color: root.boa ? Tema.apoio : Tema.contra; vertical-alignment: center; }
-    }
-    Nota { text: root.nome; }
-}
-
 export component Cabeca inherits Text {
     font-size: 30px; font-weight: 800; letter-spacing: -1px; color: Tema.texto; vertical-alignment: center;
 }

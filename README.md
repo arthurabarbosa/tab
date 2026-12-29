@@ -6,7 +6,7 @@ Estava scrollando o twitter quando me deparei com aplicativos de otimização pa
 
 Foi aí que eu pensei: "espera, posso fazer isso em pouquíssimo tempo com as ferramentas que tenho".
 
-Daí surgiu o tab: um App para Windows que otimiza o PC para CS2, analisa suas partidas da FACEIT e permite personalização e visualização de mira, viewmodel, HUD, e muito mais.
+Daí surgiu o tab: um app para Windows que otimiza o PC para CS2, analisa suas partidas da FACEIT e permite personalização e visualização de mira, viewmodel, HUD, e muito mais.
 
 ## O que tem dentro
 
@@ -34,11 +34,21 @@ Dá para testar mira, HUD, radar e posição da arma em 11 mapas sem abrir o jog
 
 ![Uma partida aberta](docs/partida.png)
 
-Puxa seu histórico de partidas partidas e compara com o que você costuma fazer e com o resto da sala. Serve para descobrir coisas como "perco quase todo primeiro duelo", que o K/D sozinho não mostra.
+Puxa seu histórico de partidas e compara com o que você costuma fazer e com o resto da sala. Serve para descobrir coisas como "perco quase todo primeiro duelo", que o K/D sozinho não mostra.
 
 ### Pros
 
 Mira, sensibilidade e vídeo de 31 jogadores. Sua config é salva antes da troca, então pode copiar a do donk, jogar mal igual e voltar para a sua.
+
+### Demos dos pros
+
+![Cards dos pros na aba FACEIT](docs/pros-faceit.png)
+
+Dentro da aba FACEIT tem uma página com nove pros (donk, ZywOo, m0NESY e companhia). Você clica no card e cai direto no histórico de partidas dele na FACEIT. É só escolher uma partida, baixar a demo e ver como ele joga aquele mapa. Conferi as contas uma por uma, porque o que mais tem é perfil falso com nome de pro.
+
+O chato é o que vem depois: a demo chega compactada (`.dem.zst`) e precisa ser extraída, ir para a pasta certa e ser aberta pelo console. Para pular isso, dá para usar a extensão [FaceIT Demo Auto Manager](https://chromewebstore.google.com/detail/faceit-demo-auto-manager/jhlopmhmnaopgekfhekbinmdbdbopihi), do vdmk21. Ela extrai a demo na pasta do CS2, coloca um nome que dá para entender e copia o comando `playdemo`. Aí é só colar no console e assistir. Funciona no Chrome e no Edge e pede um programinha auxiliar, que ela mesma indica. Não é minha nem faz parte do tab.
+
+Nas suas próprias partidas não precisa de nada disso, porque o botão **Baixar demo** do tab já faz a extração. Só não demore: a FACEIT guarda cada demo por 30 dias.
 
 ## Como usar
 
@@ -52,7 +62,7 @@ O DPI do mouse você precisa digitar na aba Pros. O Windows não informa e o CS2
 
 Fiz tudo para não dar motivo. O tab não encosta no processo do CS2: não lê memória, não injeta nada, não desenha por cima da tela e não mexe no seu mouse ou teclado. Tem um teste em `src/anticheat.rs` que quebra se alguém colocar uma dessas coisas no código.
 
-Mas quem decide é o anticheat, não eu. Por isso, não me resposabilizo por nada. Use por sua conta e risco.
+Mas quem decide é o anticheat, não eu. Por isso, não me responsabilizo por nada. Use por sua conta e risco.
 
 ## Detalhes técnicos
 

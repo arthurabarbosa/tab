@@ -15,6 +15,11 @@ const ESPERA: Duration = Duration::from_secs(15 * 60);
 /// Nenhuma demo chega perto disso; protege o disco de um arquivo malfeito.
 const MAXIMO: u64 = 3 << 30;
 
+/// A FACEIT só deixa baixar demo de partida dos últimos 30 dias.
+pub fn existe(fim: u64, agora: u64) -> bool {
+    agora.saturating_sub(fim) < 30 * 86400
+}
+
 /// Nome da demo sem extensão: "faceit_mirage_0a1b2c3d".
 pub fn nome(mapa: &str, partida: &str) -> String {
     let so = |t: &str, n: usize| t.chars().filter(char::is_ascii_alphanumeric).take(n).collect::<String>();
@@ -75,14 +80,14 @@ fn guardar(origem: &Path, jogo: &Path, nome: &str) -> Result<(), String> {
 }
 
 /// Espera a demo aparecer em Downloads. O arquivo baixado continua lá.
-pub fn esperar(downloads: &Path, jogo: &Path, partida: &str, nome: &str, desistir: impl Fn() -> bool) -> Result<(), String> {
-    esperar_ate(downloads, jogo, partida, nome, desistir, ESPERA, Duration::from_secs(2))
+pub fn esperar(downloads: &Path, jogo: &Path, partida: &str, nome: &str) -> Result<(), String> {
+    esperar_ate(downloads, jogo, partida, nome, ESPERA, Duration::from_secs(2))
 }
 
-fn esperar_ate(downloads: &Path, jogo: &Path, partida: &str, nome: &str, desistir: impl Fn() -> bool, prazo: Duration, passo: Duration) -> Result<(), String> {
+fn esperar_ate(downloads: &Path, jogo: &Path, partida: &str, nome: &str, prazo: Duration, passo: Duration) -> Result<(), String> {
     let inicio = Instant::now();
     let mut antes = 0;
-    while inicio.elapsed() < prazo && !desistir() {
+    while inicio.elapsed() < prazo {
         if let Some(p) = achar(downloads, partida) {
             let t = p.metadata().map_or(0, |m| m.len());
             // O mesmo tamanho duas vezes seguidas: o navegador terminou.
@@ -99,6 +104,11 @@ mod testes {
     use super::*;
 
     #[test]
+    fn demo_vale_trinta_dias() {
+        assert!(existe(100 * 86400, 129 * 86400) && !existe(100 * 86400, 131 * 86400));
+    }
+
+    #[test]
     fn demo_baixada_vai_pronta_para_o_jogo() {
         let raiz = std::env::temp_dir().join(format!("tab-demo-{}", std::process::id()));
         let (baixa, jogo) = (raiz.join("Downloads"), raiz.join("jogo"));
@@ -107,18 +117,18 @@ mod testes {
         let n = nome("mirage", id);
         assert_eq!((n.as_str(), comando(&n)), ("faceit_mirage_0a1b2c3d", "playdemo replays/faceit_mirage_0a1b2c3d".into()));
         let corpo = [b"PBDEMS2\0".as_slice(), &[7; 5000]].concat();
-        let ir = |d: &dyn Fn() -> bool| esperar_ate(&baixa, &jogo, id, &n, d, Duration::from_millis(400), Duration::from_millis(5));
+        let ir = || esperar_ate(&baixa, &jogo, id, &n, Duration::from_millis(400), Duration::from_millis(5));
 
         // Baixando ainda, ou de outra partida: não conta.
         std::fs::write(baixa.join(format!("{id}-1-1.dem.gz.crdownload")), &corpo).unwrap();
         std::fs::write(baixa.join("1-outra-1-1.dem"), &corpo).unwrap();
-        assert!(ir(&|| false).is_err() && !pronta(&jogo, &n));
+        assert!(ir().is_err() && !pronta(&jogo, &n));
 
         let mut gz = flate2::write::GzEncoder::new(vec![], flate2::Compression::fast());
         gz.write_all(&corpo).unwrap();
         let arq = baixa.join(format!("{id}-1-1.dem.gz"));
         std::fs::write(&arq, gz.finish().unwrap()).unwrap();
-        ir(&|| false).unwrap();
+        ir().unwrap();
         assert!(pronta(&jogo, &n) && arq.exists());
         assert_eq!(std::fs::read(pasta(&jogo).join(format!("{n}.dem"))).unwrap(), corpo);
 
@@ -126,14 +136,13 @@ mod testes {
         std::fs::remove_dir_all(pasta(&jogo)).unwrap();
         let zst = ruzstd::encoding::compress_to_vec(corpo.as_slice(), ruzstd::encoding::CompressionLevel::Fastest);
         std::fs::write(baixa.join(format!("{id}-1-1.dem.zst")), zst).unwrap();
-        ir(&|| false).unwrap();
+        ir().unwrap();
         assert_eq!(std::fs::read(pasta(&jogo).join(format!("{n}.dem"))).unwrap(), corpo);
 
         // Coisa que não é demo não entra na pasta do jogo.
         std::fs::write(baixa.join(format!("{id}-1-1.dem.zst")), b"oi").unwrap();
         std::fs::remove_dir_all(pasta(&jogo)).unwrap();
-        assert!(ir(&|| false).is_err() && !pronta(&jogo, &n));
-        assert!(ir(&|| true).is_err());
+        assert!(ir().is_err() && !pronta(&jogo, &n));
         let _ = std::fs::remove_dir_all(raiz);
     }
 }

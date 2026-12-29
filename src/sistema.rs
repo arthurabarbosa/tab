@@ -1,8 +1,6 @@
-//! Leitura da máquina: peças, uso ao vivo e diagnóstico.
+//! Leitura da máquina: as peças e o que o Windows diz delas.
 
 use crate::win::{self, Raiz::*, Tela};
-use std::ptr;
-use windows_sys::Win32::System::Performance::*;
 
 #[derive(Clone, Debug, Default)]
 pub struct Maquina {
@@ -103,92 +101,6 @@ pub fn maquina() -> Maquina {
     }
 }
 
-// --------------------------------------------------------------- uso ao vivo
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Uso {
-    pub cpu: f32,
-    pub gpu: Option<f32>,
-    pub ram: f32,
-}
-
-/// Guarda a última leitura para calcular a diferença. Criar é barato; ler custa ~1 ms.
-pub struct Sensor {
-    antes: (u64, u64),
-    consulta: PDH_HQUERY,
-    contador: PDH_HCOUNTER,
-}
-
-impl Sensor {
-    pub fn novo() -> Self {
-        let (mut q, mut c) = (ptr::null_mut(), ptr::null_mut());
-        unsafe {
-            if PdhOpenQueryW(ptr::null(), 0, &mut q) == 0 {
-                let p = win::wide("\\GPU Engine(*engtype_3D)\\Utilization Percentage");
-                PdhAddEnglishCounterW(q, p.as_ptr(), 0, &mut c);
-                PdhCollectQueryData(q);
-            }
-        }
-        Sensor { antes: win::tempos_cpu(), consulta: q, contador: c }
-    }
-
-    pub fn ler(&mut self) -> Uso {
-        let t = win::tempos_cpu();
-        let total = (t.1 - self.antes.1).max(1) as f32;
-        let cpu = 100.0 * (1.0 - (t.0 - self.antes.0) as f32 / total);
-        self.antes = t;
-        let (usada, tudo) = win::memoria();
-        Uso { cpu: cpu.clamp(0.0, 100.0), gpu: self.gpu(), ram: 100.0 * usada as f32 / tudo.max(1) as f32 }
-    }
-
-    fn gpu(&self) -> Option<f32> {
-        unsafe {
-            if self.contador.is_null() || PdhCollectQueryData(self.consulta) != 0 {
-                return None;
-            }
-            let (mut tam, mut n) = (0, 0);
-            PdhGetFormattedCounterArrayW(self.contador, PDH_FMT_DOUBLE, &mut tam, &mut n, ptr::null_mut());
-            if tam == 0 {
-                return None;
-            }
-            // u64 garante o alinhamento que a estrutura pede.
-            let mut b = vec![0u64; tam as usize / 8 + 1];
-            let itens = b.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
-            if PdhGetFormattedCounterArrayW(self.contador, PDH_FMT_DOUBLE, &mut tam, &mut n, itens) != 0 {
-                return None;
-            }
-            let s: f64 = std::slice::from_raw_parts(itens, n as usize).iter().map(|i| i.FmtValue.Anonymous.doubleValue).sum();
-            Some((s as f32).clamp(0.0, 100.0))
-        }
-    }
-}
-
-impl Drop for Sensor {
-    fn drop(&mut self) {
-        if !self.consulta.is_null() {
-            unsafe { PdhCloseQuery(self.consulta) };
-        }
-    }
-}
-
-// ------------------------------------------------------- programas abertos
-
-/// Peças do sistema e da própria sessão: não aparecem na lista de programas.
-const INTOCAVEIS: &[&str] = &[
-    "system", "registry", "idle", "[system process]", "smss.exe", "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe",
-    "lsass.exe", "svchost.exe", "dwm.exe", "explorer.exe", "fontdrvhost.exe", "memcompression", "memory compression", "audiodg.exe", "sihost.exe",
-    "ctfmon.exe", "conhost.exe", "taskhostw.exe", "runtimebroker.exe", "searchhost.exe", "startmenuexperiencehost.exe",
-    "shellexperiencehost.exe", "shellhost.exe", "textinputhost.exe", "applicationframehost.exe", "securityhealthsystray.exe",
-    "msmpeng.exe", "nissrv.exe", "spoolsv.exe", "dllhost.exe", "wmiprvse.exe", "steam.exe", "steamservice.exe", "cs2.exe", "tab.exe",
-    "taskmgr.exe", "lsaiso.exe", "secure system", "crossdeviceresume.exe", "backgroundtaskhost.exe", "widgetservice.exe",
-    "faceitclient.exe", "faceitservice.exe", "faceit.exe", "gamersclub.exe", "gcsecure.exe", "gcac.exe", "esportalclient.exe", "easyanticheat_eos.exe", "beservice.exe", "easyanticheat.exe", "vgc.exe", "vgtray.exe",
-];
-
-pub fn protegido(nome: &str) -> bool {
-    // Qualquer coisa da FACEIT, com o nome que tiver.
-    INTOCAVEIS.contains(&nome) || nome.starts_with("faceit")
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -215,8 +127,5 @@ mod testes {
         println!("{m:#?}");
         assert!(!m.cpu.is_empty() && !m.gpu.is_empty() && m.tela.hz > 0);
         assert!(!m.pentes.is_empty());
-        let mut s = Sensor::novo();
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        println!("{:?}", s.ler());
     }
 }

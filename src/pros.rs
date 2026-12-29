@@ -318,32 +318,40 @@ const CHAVES_VIDEO: [&str; 15] = [
 ];
 const CHAVES_JOGADOR: [&str; 6] = ["sensitivity", "zoom_sensitivity_ratio", "viewmodel_fov", "viewmodel_offset_x", "viewmodel_offset_y", "viewmodel_offset_z"];
 
-/// A config da pessoa, guardada antes da primeira troca.
+/// A config da pessoa, guardada antes da primeira troca. Uma por conta da Steam: devolver a de
+/// uma conta na outra apagaria a config dela.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Minha {
-    pub quando: u64,
     pub em_uso: String,
     jogador: Vec<(String, String)>,
     video: Vec<(String, String)>,
 }
 
+/// Nome usado antes de separar por conta
 const ARQ: &str = "minha-config.json";
 
+fn arquivo(j: &Jogo) -> String {
+    let conta = j.conta.as_ref().and_then(|c| c.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    format!("minha-config-{conta}.json")
+}
+
 impl Minha {
-    pub fn abrir() -> Option<Minha> {
-        win::ler_json(ARQ)
+    pub fn abrir(j: &Jogo) -> Option<Minha> {
+        let (de, para) = (win::pasta_dados().join(ARQ), win::pasta_dados().join(arquivo(j)));
+        if !para.exists() { let _ = std::fs::rename(de, &para); }
+        win::ler_json(&arquivo(j))
     }
 }
 
 /// Quem muda o vídeo por fora daqui avisa, para "voltar para a minha" não trazer valor velho.
-pub fn acompanhar(trocas: &[(String, String, String)]) {
-    let Some(mut m) = Minha::abrir() else { return };
+pub fn acompanhar(j: &Jogo, trocas: &[(String, String, String)]) {
+    let Some(mut m) = Minha::abrir(j) else { return };
     for (k, antes, novo) in trocas {
         if let Some(x) = m.video.iter_mut().find(|x| x.0 == *k && x.1 == *antes) {
             x.1 = novo.clone();
         }
     }
-    let _ = win::gravar_json(ARQ, &m);
+    let _ = win::gravar_json(&arquivo(j), &m);
 }
 
 struct Arquivos {
@@ -386,11 +394,10 @@ pub fn mira_atual(j: &Jogo) -> Option<Mira> {
 
 fn trocar(j: &Jogo, nome: &str, jogador: &[(&'static str, String)], video: &[(&'static str, String)]) -> Result<(), String> {
     let mut a = abrir(j)?;
-    let mut minha = Minha::abrir().unwrap_or_else(|| {
+    let mut minha = Minha::abrir(j).unwrap_or_else(|| {
         let miras = Mira::de_variaveis(|_| Some("0".into())).map(|m| m.variaveis()).unwrap_or_default();
         let guarda = |c: &Chaves, ks: Vec<&str>| ks.into_iter().filter_map(|k| Some((k.to_string(), c.valor(k)?.to_string()))).collect();
         Minha {
-            quando: win::agora(),
             em_uso: String::new(),
             jogador: guarda(&a.jogador, miras.iter().map(|m| m.0).chain(CHAVES_JOGADOR).collect()),
             video: guarda(&a.video, CHAVES_VIDEO.to_vec()),
@@ -402,7 +409,7 @@ fn trocar(j: &Jogo, nome: &str, jogador: &[(&'static str, String)], video: &[(&'
     jogador.iter().for_each(|(k, v)| a.jogador.trocar(k, v));
     video.iter().for_each(|(k, v)| a.video.trocar(k, v));
     minha.em_uso = nome.into();
-    win::gravar_json(ARQ, &minha)?;
+    win::gravar_json(&arquivo(j), &minha)?;
     a.jogador.salvar(&a.p_jogador)?;
     a.video.salvar(&a.p_video)
 }
@@ -438,18 +445,14 @@ pub fn usar_codigo(j: &Jogo, codigo: &str) -> Result<(), String> {
 
 /// Devolve exatamente o que estava antes da primeira troca.
 pub fn voltar(j: &Jogo) -> Result<(), String> {
-    let m = Minha::abrir().ok_or("Você já está com a sua config.")?;
+    let m = Minha::abrir(j).ok_or("Você já está com a sua config.")?;
     let mut a = abrir(j)?;
     m.jogador.iter().for_each(|(k, v)| a.jogador.trocar(k, v));
     m.video.iter().for_each(|(k, v)| a.video.trocar(k, v));
     a.jogador.salvar(&a.p_jogador)?;
     a.video.salvar(&a.p_video)?;
-    std::fs::remove_file(win::pasta_dados().join(ARQ)).map_err(|e| e.to_string())
+    std::fs::remove_file(win::pasta_dados().join(arquivo(j))).map_err(|e| e.to_string())
 }
-
-/// Os testes de pros e do botão de FPS usam o mesmo arquivo guardado: um por vez.
-#[cfg(test)]
-pub static UM_POR_VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod testes {
@@ -499,7 +502,6 @@ mod testes {
 
     #[test]
     fn troca_de_pro_e_volta_sem_perder_nada() {
-        let _vez = UM_POR_VEZ.lock();
         let raiz = std::env::temp_dir().join(format!("tab-pros-{}", std::process::id()));
         let cfg = raiz.join("730\\local\\cfg");
         fs::create_dir_all(&cfg).unwrap();
@@ -529,11 +531,15 @@ mod testes {
         usar(&j, &PROS[1], Partes { mira: true, sens: false, visao: false, video: false, resolucao: false }, 800).unwrap();
         assert_eq!(Chaves::jogador(&pa).unwrap().valor("sensitivity"), Some("1.5"));
         assert_eq!(fs::read_to_string(&pv).unwrap(), v);
-        assert_eq!(Minha::abrir().unwrap().em_uso, "ZywOo");
+        assert_eq!(Minha::abrir(&j).unwrap().em_uso, "ZywOo");
+
+        // Outra conta da Steam não enxerga a config guardada desta.
+        let outra = Jogo { conta: Some(raiz.join("outra")), ..Default::default() };
+        assert!(Minha::abrir(&outra).is_none() && voltar(&outra).is_err());
 
         voltar(&j).unwrap();
         assert_eq!(fs::read_to_string(&pa).unwrap(), a);
-        assert!(Minha::abrir().is_none() && voltar(&j).is_err());
+        assert!(Minha::abrir(&j).is_none() && voltar(&j).is_err());
         let _ = fs::remove_dir_all(raiz);
     }
 }

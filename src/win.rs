@@ -181,21 +181,6 @@ pub fn prioridade(pid: u32) -> Option<u32> {
     (p != 0).then_some(p)
 }
 
-/// Pede para fechar, como clicar no X. Nunca mata o processo.
-pub fn pedir_fechamento(pid: u32) {
-    unsafe extern "system" fn cb(h: HWND, alvo: LPARAM) -> i32 {
-        let mut p = 0;
-        unsafe {
-            GetWindowThreadProcessId(h, &mut p);
-            if p == alvo as u32 && IsWindowVisible(h) != 0 {
-                PostMessageW(h, WM_CLOSE, 0, 0);
-            }
-        }
-        1
-    }
-    unsafe { EnumWindows(Some(cb), pid as LPARAM) };
-}
-
 // --------------------------------------------------------------- elevação
 
 pub fn elevado() -> bool {
@@ -213,9 +198,8 @@ pub fn elevado() -> bool {
     }
 }
 
-/// Roda este mesmo executável como administrador. Mostra o aviso do Windows uma vez.
-/// Com `esperar`, volta só depois que ele terminar.
-pub fn rodar_elevado(args: &str, esperar: bool) -> Result<(), String> {
+/// Roda este mesmo executável como administrador e espera ele terminar. O Windows pergunta uma vez.
+pub fn rodar_elevado(args: &str) -> Result<(), String> {
     let exe = wide(&std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy());
     let (verbo, args) = (wide("runas"), wide(args));
     unsafe {
@@ -225,7 +209,7 @@ pub fn rodar_elevado(args: &str, esperar: bool) -> Result<(), String> {
         i.lpVerb = verbo.as_ptr();
         i.lpFile = exe.as_ptr();
         i.lpParameters = args.as_ptr();
-        i.nShow = if esperar { SW_HIDE } else { SW_SHOWNORMAL };
+        i.nShow = SW_HIDE;
         if ShellExecuteExW(&mut i) == 0 {
             return Err(match GetLastError() {
                 ERROR_CANCELLED => "você cancelou o pedido de administrador".into(),
@@ -234,13 +218,11 @@ pub fn rodar_elevado(args: &str, esperar: bool) -> Result<(), String> {
         }
         if !i.hProcess.is_null() {
             let h = Alca(i.hProcess);
-            if esperar {
-                WaitForSingleObject(h.0, 60_000);
-                let mut cod = 0;
-                GetExitCodeProcess(h.0, &mut cod);
-                if cod != 0 {
-                    return Err(format!("o ajudante terminou com o código {cod}"));
-                }
+            WaitForSingleObject(h.0, 60_000);
+            let mut cod = 0;
+            GetExitCodeProcess(h.0, &mut cod);
+            if cod != 0 {
+                return Err(format!("o ajudante terminou com o código {cod}"));
             }
         }
     }
@@ -304,17 +286,6 @@ pub fn memoria() -> (u64, u64) {
         m.dwLength = mem::size_of::<MEMORYSTATUSEX>() as u32;
         GlobalMemoryStatusEx(&mut m);
         (m.ullTotalPhys - m.ullAvailPhys, m.ullTotalPhys)
-    }
-}
-
-/// Tempos acumulados da CPU: (ocioso, total).
-pub fn tempos_cpu() -> (u64, u64) {
-    let n = |f: FILETIME| (f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64;
-    unsafe {
-        let mut t: [FILETIME; 3] = mem::zeroed();
-        let [a, b, c] = &mut t;
-        GetSystemTimes(a, b, c);
-        (n(t[0]), n(t[1]) + n(t[2]))
     }
 }
 
@@ -457,8 +428,13 @@ pub fn gravar_atomico(caminho: &std::path::Path, conteudo: &[u8]) -> Result<(), 
     std::fs::rename(&tmp, caminho).map_err(|e| e.to_string())
 }
 
+/// Um arquivo que não abre vira `.quebrado` em vez de ser regravado por cima: nele pode estar
+/// o valor original de um ajuste.
 pub fn ler_json<T: serde::de::DeserializeOwned>(nome: &str) -> Option<T> {
-    serde_json::from_slice(&std::fs::read(pasta_dados().join(nome)).ok()?).ok()
+    let p = pasta_dados().join(nome);
+    let r = serde_json::from_slice(&std::fs::read(&p).ok()?).ok();
+    if r.is_none() { let _ = std::fs::copy(&p, p.with_extension("quebrado")); }
+    r
 }
 
 pub fn gravar_json<T: Serialize>(nome: &str, v: &T) -> Result<(), String> {
@@ -519,7 +495,7 @@ pub struct Instancia {
 }
 
 impl Instancia {
-    pub fn unica(esperar_ms: u32) -> Option<Instancia> {
+    pub fn unica() -> Option<Instancia> {
         use windows_sys::Win32::Security::{Authorization::*, SECURITY_ATTRIBUTES};
         unsafe {
             // Usuário da sessão e nível médio: sem isso, um tab aberto como administrador
@@ -529,7 +505,7 @@ impl Instancia {
             let sinal = Alca(CreateEventW(&s, 0, 0, wide("tab-mostrar").as_ptr()));
             let trava = Alca(CreateMutexW(&s, 0, wide("tab-instancia").as_ptr()));
             LocalFree(s.lpSecurityDescriptor);
-            match WaitForSingleObject(trava.0, esperar_ms) {
+            match WaitForSingleObject(trava.0, 0) {
                 WAIT_OBJECT_0 | WAIT_ABANDONED => Some(Instancia { _trava: trava, sinal }),
                 _ => {
                     SetEvent(sinal.0);
@@ -598,4 +574,19 @@ pub fn guardar_segredo(nome: &str, valor: &str) -> Result<(), String> {
 
 pub fn ler_segredo(nome: &str) -> Option<String> {
     String::from_utf8(dpapi(&std::fs::read(pasta_dados().join(nome)).ok()?, false)?).ok()
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn arquivo_quebrado_nao_se_perde() {
+        let p = pasta_dados().join("teste-quebrado.json");
+        gravar_atomico(&p, b"{pela metade").unwrap();
+        assert!(ler_json::<Vec<u32>>("teste-quebrado.json").is_none());
+        gravar_json("teste-quebrado.json", &vec![1]).unwrap();
+        assert_eq!(std::fs::read(p.with_extension("quebrado")).unwrap(), b"{pela metade");
+        assert_eq!(ler_json::<Vec<u32>>("teste-quebrado.json"), Some(vec![1]));
+    }
 }

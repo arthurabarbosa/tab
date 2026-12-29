@@ -94,7 +94,7 @@ pub struct Jogo {
     /// ...\Counter-Strike Global Offensive
     pub pasta: PathBuf,
     pub exe: PathBuf,
-    /// Pasta `cfg` do jogo, onde entram tab.cfg e a integração de estado.
+    /// Pasta `cfg` do jogo, onde entra o tab.cfg.
     pub cfg: PathBuf,
     /// Pasta da conta em `userdata`, quando alguém já abriu o CS2 aqui.
     pub conta: Option<PathBuf>,
@@ -264,29 +264,28 @@ impl Opcao {
 
 pub struct Predefinicao {
     pub nome: &'static str,
-    pub resumo: &'static str,
     pub valores: &'static [(&'static str, &'static str)],
 }
 
 /// "Mínimo", "Equilibrado" e "Bonito" são os valores que o próprio jogo usa nos níveis
 /// 0, 1 e 2 (cfg/video_defaults_*.txt), sem o FSR. "Competitivo" é escolha do tab.
 pub static PREDEFINICOES: &[Predefinicao] = &[
-    Predefinicao { nome: "Mínimo", resumo: "Tudo no baixo. Para PC no limite.", valores: &[
+    Predefinicao { nome: "Mínimo", valores: &[
         ("shaderquality", "0"), ("r_texturefilteringquality", "0"), ("msaa_samples", "0"), ("r_csgo_cmaa_enable", "0"),
         ("videocfg_shadow_quality", "0"), ("videocfg_dynamic_shadows", "0"), ("videocfg_texture_detail", "0"),
         ("videocfg_particle_detail", "0"), ("videocfg_ao_detail", "0"), ("videocfg_parallax_detail", "0"),
         ("videocfg_hdr_detail", "3"), ("videocfg_fsr_detail", "0"), ("mat_vsync", "0")] },
-    Predefinicao { nome: "Competitivo", resumo: "Corta o enfeite, mantém sombra de jogador e contorno nítido.", valores: &[
+    Predefinicao { nome: "Competitivo", valores: &[
         ("shaderquality", "0"), ("r_texturefilteringquality", "3"), ("msaa_samples", "4"), ("r_csgo_cmaa_enable", "0"),
         ("videocfg_shadow_quality", "0"), ("videocfg_dynamic_shadows", "1"), ("videocfg_texture_detail", "0"),
         ("videocfg_particle_detail", "0"), ("videocfg_ao_detail", "0"), ("videocfg_parallax_detail", "0"),
         ("videocfg_hdr_detail", "3"), ("videocfg_fsr_detail", "0"), ("mat_vsync", "0")] },
-    Predefinicao { nome: "Equilibrado", resumo: "O nível médio do próprio jogo.", valores: &[
+    Predefinicao { nome: "Equilibrado", valores: &[
         ("shaderquality", "0"), ("r_texturefilteringquality", "1"), ("msaa_samples", "2"), ("r_csgo_cmaa_enable", "0"),
         ("videocfg_shadow_quality", "1"), ("videocfg_dynamic_shadows", "1"), ("videocfg_texture_detail", "1"),
         ("videocfg_particle_detail", "1"), ("videocfg_ao_detail", "0"), ("videocfg_parallax_detail", "0"),
         ("videocfg_hdr_detail", "3"), ("videocfg_fsr_detail", "0"), ("mat_vsync", "0")] },
-    Predefinicao { nome: "Bonito", resumo: "O nível alto do próprio jogo.", valores: &[
+    Predefinicao { nome: "Bonito", valores: &[
         ("shaderquality", "1"), ("r_texturefilteringquality", "3"), ("msaa_samples", "4"), ("r_csgo_cmaa_enable", "0"),
         ("videocfg_shadow_quality", "2"), ("videocfg_dynamic_shadows", "1"), ("videocfg_texture_detail", "2"),
         ("videocfg_particle_detail", "2"), ("videocfg_ao_detail", "2"), ("videocfg_parallax_detail", "1"),
@@ -449,9 +448,6 @@ pub fn linha_limpa(linha: &str) -> String {
 // --------------------------------------------------------------- arquivos cfg
 
 pub const TAB_CFG: &str = "tab.cfg";
-/// Versões antigas do tab criavam este arquivo. Se ainda existir, é apagado.
-pub const GSI_ANTIGO: &str = "gamestate_integration_tab.cfg";
-
 /// Texto do tab.cfg. `extras` são linhas livres de quem usa.
 pub fn montar_cfg(fps_max: &str, telemetria: bool, extras: &str) -> String {
     let mut s = String::from("// Gerado pelo tab. Edite pelo aplicativo: este arquivo é reescrito.\n");
