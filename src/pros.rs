@@ -1,8 +1,8 @@
 //! Configs de jogadores profissionais e a troca segura entre a deles e a sua.
 //!
-//! Os valores vêm das páginas públicas do CSDB.gg, uma por jogador, com a data da última
-//! revisão. São poucas de propósito: os termos do site permitem citar com link, não copiar
-//! a base inteira. Para acrescentar alguém, some um item em `PROS` com página e data.
+//! Os valores são os das páginas públicas do ProSettings, uma por jogador. O código de mira já
+//! é o do formato atual do CS2: nada é convertido. Para atualizar alguém, copie os valores da
+//! página dele e troque `LIDO`.
 
 use crate::{
     cs2::{Chaves, Jogo},
@@ -28,12 +28,13 @@ pub struct Pro {
     pub nome: &'static str,
     pub time: &'static str,
     pub pagina: &'static str,
-    pub revisado: &'static str,
     pub dpi: u32,
     pub sens: f32,
     pub zoom: &'static str,
     pub largura: u32,
     pub altura: u16,
+    /// 4:3 com barras pretas em vez de esticado
+    pub barras: bool,
     pub fps_max: u32,
     pub mira: &'static str,
     /// fov, x, y, z
@@ -41,221 +42,224 @@ pub struct Pro {
     pub video: V,
 }
 
+/// Dia em que as páginas foram lidas.
+pub const LIDO: &str = "29/12/2026";
+
 pub static PROS: &[Pro] = &[
     Pro {
-        nome: "donk", time: "Spirit", pagina: "https://csdb.gg/players/donk/", revisado: "11/12/2026",
-        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, fps_max: 600,
-        mira: "CSGO-P4yuH-FPFL8-2xD9G-n4qUn-QT43L",
-        visao: ["68", "2.5", "0", "-1.5"],
+        nome: "donk", time: "Spirit", pagina: "https://prosettings.net/players/donk/",
+        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 600,
+        mira: "CSGNEeqn4GjWExbuYBxJPx5DsYYqONGV7S3jWGvCB6zeGG",
+        visao: ["68", "2.5", "1", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "ZywOo", time: "Vitality", pagina: "https://csdb.gg/players/zywoo/", revisado: "15/12/2026",
-        dpi: 400, sens: 2.0, zoom: "1", largura: 1024, altura: 768, fps_max: 400,
-        mira: "CSGO-nCfX7-54ue9-aC5eV-6Womf-Q6izO",
+        nome: "ZywOo", time: "Vitality", pagina: "https://prosettings.net/players/zywoo/",
+        dpi: 400, sens: 2.0, zoom: "1", largura: 1024, altura: 768, barras: false, fps_max: 400,
+        mira: "CS2Rt4R9q329wNbsO5xJAcn9kNyNmtMAYwd9f3xsmsM8NN",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "2", filtro: "3", shader: "1", particula: "2", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "m0NESY", time: "Falcons", pagina: "https://csdb.gg/players/m0nesy/", revisado: "11/12/2026",
-        dpi: 400, sens: 2.3, zoom: "1", largura: 1280, altura: 960, fps_max: 999,
-        mira: "CSGO-kNweN-Y49Xt-wFjGv-CeNoB-JG8nM",
+        nome: "m0NESY", time: "Falcons", pagina: "https://prosettings.net/players/m0nesy/",
+        dpi: 400, sens: 2.3, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 999,
+        mira: "CSAEKdatyxyWi78fN5TjTKEMyJ3P59VHNqrVAW7yuKT4PF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "KSCERATO", time: "FURIA", pagina: "https://csdb.gg/players/kscerato/", revisado: "15/12/2026",
-        dpi: 800, sens: 1.337, zoom: "1", largura: 1280, altura: 960, fps_max: 1000,
-        mira: "CSGO-4GcWT-LneR7-JO42z-8DjaL-PiKPJ",
+        nome: "KSCERATO", time: "FURIA", pagina: "https://prosettings.net/players/kscerato/",
+        dpi: 800, sens: 1.337, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 1000,
+        mira: "CSOAprQvZsK5zjXAaEp5AV89v46yhxWzYZYwtumE8WnO6O",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "5", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "FalleN", time: "FURIA", pagina: "https://csdb.gg/players/fallen/", revisado: "15/12/2026",
-        dpi: 400, sens: 2.0, zoom: "1", largura: 1280, altura: 960, fps_max: 400,
-        mira: "CSGO-ssxCh-Y9LFi-B9amu-NWkZo-ObaAB",
+        nome: "FalleN", time: "FURIA", pagina: "https://prosettings.net/players/fallen/",
+        dpi: 400, sens: 2.0, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 400,
+        mira: "CSTzoOeGZ9NB77HpY8rkXe9ASWE3MfQrxaSJRtAVuOn3EN",
         visao: ["60", "1", "1", "-1"],
         video: V { msaa: "0", cmaa: "1", sombra: "2", sombra_din: "1", textura: "0", filtro: "1", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "molodoy", time: "FURIA", pagina: "https://csdb.gg/players/molodoy/", revisado: "13/12/2026",
-        dpi: 400, sens: 1.9, zoom: "1", largura: 1280, altura: 960, fps_max: 999,
-        mira: "CSGO-xmLOE-wBmUZ-tbyb8-ppBwu-ctZQM",
+        nome: "molodoy", time: "FURIA", pagina: "https://prosettings.net/players/molodoy/",
+        dpi: 400, sens: 1.9, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 999,
+        mira: "CSh6cDwObZ4jahyG8EJtLvFxpLssOsqXkt4KnrpqoGCySZ",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "2", filtro: "2", shader: "1", particula: "2", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "NiKo", time: "Falcons", pagina: "https://csdb.gg/players/niko/", revisado: "16/12/2026",
-        dpi: 800, sens: 0.8, zoom: "1", largura: 1280, altura: 960, fps_max: 400,
-        mira: "CSGO-p6EjX-NnfrY-ea7EX-evBaL-HOkTL",
+        nome: "NiKo", time: "Falcons", pagina: "https://prosettings.net/players/niko/",
+        dpi: 800, sens: 0.8, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 400,
+        mira: "CSwXddhGqBrC2XxYXWX3zbDnCz8e3MnDOyhaN7XKRe3Wab",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "1", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "ropz", time: "Vitality", pagina: "https://csdb.gg/players/ropz/", revisado: "15/12/2026",
-        dpi: 400, sens: 1.77, zoom: "1", largura: 1920, altura: 1080, fps_max: 999,
-        mira: "CSGO-qUwva-wZeXs-uK5dJ-3OHq2-WsdqA",
+        nome: "ropz", time: "Vitality", pagina: "https://prosettings.net/players/ropz/",
+        dpi: 400, sens: 1.77, zoom: "1", largura: 1920, altura: 1080, barras: false, fps_max: 999,
+        mira: "CSUxjvBKxbaTKG5sfdufqzDvzeAiaTuveQmT6XFOvWmvAc",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "2", cmaa: "0", sombra: "0", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "yuurih", time: "FURIA", pagina: "https://csdb.gg/players/yuurih/", revisado: "13/12/2026",
-        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-WEmz9-sFyRD-hGZOu-CqvJF-nDFFN",
+        nome: "yuurih", time: "FURIA", pagina: "https://prosettings.net/players/yuurih/",
+        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSb7uHXB989YebCcoiuafDiUKZntFPoXCVySN5sMcwOAYF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "3", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "s1mple", time: "BC.Game", pagina: "https://csdb.gg/players/s1mple/", revisado: "20/12/2026",
-        dpi: 400, sens: 3.09, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-Szdm6-DMpG7-tQ33i-c6YTS-o2OtQ",
+        nome: "s1mple", time: "BC.Game", pagina: "https://prosettings.net/players/s1mple/",
+        dpi: 400, sens: 3.09, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CStd7kL4NHNKO3VZkL8XbqadmXZpquWuDZFP62PuXb8pqj",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "sh1ro", time: "Spirit", pagina: "https://csdb.gg/players/sh1ro/", revisado: "15/12/2026",
-        dpi: 800, sens: 1.04, zoom: "1", largura: 1152, altura: 864, fps_max: 500,
-        mira: "CSGO-9Xqnn-EfrJy-eq2pc-M8Yxa-zqLDR",
+        nome: "sh1ro", time: "Spirit", pagina: "https://prosettings.net/players/sh1ro/",
+        dpi: 800, sens: 1.04, zoom: "1", largura: 1152, altura: 864, barras: false, fps_max: 500,
+        mira: "CSBxKrcaLUVjhUmOKLuKNiNL9ZnKVo475iaKFOGKEDDO3Z",
         visao: ["68", "2.5", "0", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "2", filtro: "2", shader: "1", particula: "2", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "flameZ", time: "Vitality", pagina: "https://csdb.gg/players/flamez/", revisado: "15/12/2026",
-        dpi: 400, sens: 3.0, zoom: "1.1", largura: 1280, altura: 960, fps_max: 505,
-        mira: "CSGO-E9y7N-jVyWh-5KTv4-XP35O-BaBpF",
+        nome: "flameZ", time: "Vitality", pagina: "https://prosettings.net/players/flamez/",
+        dpi: 400, sens: 3.0, zoom: "1.1", largura: 1280, altura: 960, barras: false, fps_max: 505,
+        mira: "CSCTWJSVydL9ecJ292AFNuNd7tj4qfJTDzV34iQqryCjhj",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "Twistzz", time: "FaZe", pagina: "https://csdb.gg/players/twistzz/", revisado: "28/11/2026",
-        dpi: 400, sens: 1.59, zoom: "1.1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-Q3Syz-WOaGL-9WTqW-9N3iJ-e64RG",
+        nome: "Twistzz", time: "FaZe", pagina: "https://prosettings.net/players/twistzz/",
+        dpi: 400, sens: 1.59, zoom: "1.1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSFscmuTV5hDEztsry8cLXjfXSBRvkpYSpTFAnYxUrz4Qh",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "0", sombra_din: "1", textura: "0", filtro: "5", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "kyousuke", time: "Falcons", pagina: "https://csdb.gg/players/kyousuke/", revisado: "10/12/2026",
-        dpi: 800, sens: 1.28, zoom: "1", largura: 1280, altura: 960, fps_max: 500,
-        mira: "CSGO-JV6Rw-9sfQB-UzokG-SHqBx-sbK5O",
+        nome: "kyousuke", time: "Falcons", pagina: "https://prosettings.net/players/kyousuke/",
+        dpi: 800, sens: 1.28, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 500,
+        mira: "CSkQa6Us6vXOiEEdBnUqVqBFYxQ9nphqEsdyiLbroGCySZ",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "0", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "frozen", time: "FaZe", pagina: "https://csdb.gg/players/frozen/", revisado: "07/12/2026",
-        dpi: 400, sens: 2.0, zoom: "0.8", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-fhT35-p4je7-fDqhM-U4xpR-TDhnL",
+        nome: "frozen", time: "FaZe", pagina: "https://prosettings.net/players/frozen/",
+        dpi: 400, sens: 2.0, zoom: "0.8", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSaAsoy9DT4B5riyhSW3nbE7EfjF5ib5psc4LDd7byXdxJ",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "1", filtro: "3", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "YEKINDAR", time: "FURIA", pagina: "https://csdb.gg/players/yekindar/", revisado: "15/12/2026",
-        dpi: 800, sens: 1.2, zoom: "1", largura: 1680, altura: 1050, fps_max: 999,
-        mira: "CSGO-Kphz4-bsToN-r23OC-htXdD-94GSQ",
+        nome: "YEKINDAR", time: "FURIA", pagina: "https://prosettings.net/players/yekindar/",
+        dpi: 800, sens: 1.2, zoom: "1", largura: 1680, altura: 1050, barras: false, fps_max: 999,
+        mira: "CS8HQyFqkQbOCTdaOQ9c2Adkh6hK3JN6UoKwiEUnJ4XsbW",
         visao: ["65", "-0.5", "1", "-2"],
         video: V { msaa: "0", cmaa: "0", sombra: "0", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "arT", time: "Legacy", pagina: "https://csdb.gg/players/art/", revisado: "13/12/2026",
-        dpi: 800, sens: 1.42, zoom: "1.2", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-MuOo2-K4qJd-Qwv6v-y4YVa-42FyB",
+        nome: "arT", time: "Legacy", pagina: "https://prosettings.net/players/art/",
+        dpi: 800, sens: 1.42, zoom: "1.2", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSvfsMCShd5uL4nTGYcUtuSqy4PJRHmCU6UoT9q5FK6DHE",
         visao: ["68", "2", "2", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "1", filtro: "5", shader: "0", particula: "0", oclusao: "2", hdr: "3" },
     },
     Pro {
-        nome: "b1t", time: "Natus Vincere", pagina: "https://csdb.gg/players/b1t/", revisado: "13/12/2026",
-        dpi: 800, sens: 0.825, zoom: "1", largura: 1280, altura: 960, fps_max: 400,
-        mira: "CSGO-TC3Vf-rbTcv-xm7zM-bRuiY-8Bu8O",
+        nome: "b1t", time: "Natus Vincere", pagina: "https://prosettings.net/players/b1t/",
+        dpi: 800, sens: 0.825, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 400,
+        mira: "CSqvLJtn4UrvzStpGJP9PjwVCYhsA44tkbwDWbeiLZKGhF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "3", hdr: "3" },
     },
     Pro {
-        nome: "device", time: "100 Thieves", pagina: "https://csdb.gg/players/device/", revisado: "06/12/2026",
-        dpi: 800, sens: 0.95, zoom: "1", largura: 1280, altura: 960, fps_max: 960,
-        mira: "CSGO-3xJLZ-XJ4NS-UpanM-yfUdf-9ApEM",
+        nome: "device", time: "100 Thieves", pagina: "https://prosettings.net/players/dev1ce/",
+        dpi: 800, sens: 0.95, zoom: "1", largura: 1280, altura: 960, barras: true, fps_max: 960,
+        mira: "CSb7uHXB989YebCcoiuafDiUKZntFPoXCVySN5sMcwOAYF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "2", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "5", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "Spinx", time: "MOUZ", pagina: "https://csdb.gg/players/spinx/", revisado: "02/12/2026",
-        dpi: 900, sens: 1.1, zoom: "1", largura: 1280, altura: 960, fps_max: 500,
-        mira: "CSGO-jnwN6-L5Z8y-Rmym4-hpi79-w4GSQ",
+        nome: "Spinx", time: "MOUZ", pagina: "https://prosettings.net/players/spinx/",
+        dpi: 900, sens: 1.1, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 500,
+        mira: "CSqvLJtn4UrvzStpGJP9PjwVCYhsA44tkbwDWbeiLZKGhF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "3", sombra_din: "1", textura: "0", filtro: "3", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "torzsi", time: "MOUZ", pagina: "https://csdb.gg/players/torzsi/", revisado: "05/12/2026",
-        dpi: 800, sens: 1.0, zoom: "1", largura: 1280, altura: 960, fps_max: 600,
-        mira: "CSGO-hP4eK-PqkTQ-jo4T7-cmpxc-ZHZML",
+        nome: "torzsi", time: "MOUZ", pagina: "https://prosettings.net/players/torzsi/",
+        dpi: 800, sens: 1.0, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 600,
+        mira: "CSM9yeif5somwBWXz5xPknj5SjSSH6vKEODqo6d4eWmv9A",
         visao: ["68", "2.5", "2", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "1", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "w0nderful", time: "Natus Vincere", pagina: "https://csdb.gg/players/w0nderful/", revisado: "13/12/2026",
-        dpi: 400, sens: 2.0, zoom: "1", largura: 1280, altura: 1024, fps_max: 999,
-        mira: "CSGO-PUNq8-R4pEJ-2dkAA-BFfxK-CFCEB",
+        nome: "w0nderful", time: "Natus Vincere", pagina: "https://prosettings.net/players/w0nderful/",
+        dpi: 400, sens: 2.0, zoom: "1", largura: 1280, altura: 1024, barras: false, fps_max: 999,
+        mira: "CSnT6DSQpJDMBmnvrYd9iphetWCeFmhOGR8swTymaGSTBa",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "0", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "HeavyGod", time: "G2", pagina: "https://csdb.gg/players/heavygod/", revisado: "13/12/2026",
-        dpi: 400, sens: 3.1, zoom: "1", largura: 1920, altura: 1080, fps_max: 0,
-        mira: "CSGO-eM6M8-MLzjz-CiHLU-JHt8G-mOJvM",
+        nome: "HeavyGod", time: "G2", pagina: "https://prosettings.net/players/heavygod/",
+        dpi: 400, sens: 3.1, zoom: "1", largura: 1920, altura: 1080, barras: false, fps_max: 0,
+        mira: "CSmvCoRjzt9i8m9x72zRBjhLtjOpHd4uMBRetab6kzJrKZ",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "1", filtro: "3", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "Wicadia", time: "Aurora", pagina: "https://csdb.gg/players/wicadia/", revisado: "05/12/2026",
-        dpi: 800, sens: 1.8, zoom: "1", largura: 1280, altura: 960, fps_max: 700,
-        mira: "CSGO-WQhyz-JcvVK-Y9ptw-H56mk-37QmH",
+        nome: "Wicadia", time: "Aurora", pagina: "https://prosettings.net/players/wicadia/",
+        dpi: 800, sens: 1.8, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 700,
+        mira: "CSOrscXLqUUwGpNt8p2NpxC2CoNqWXcRQwB8vhESkpATyF",
         visao: ["68", "2.5", "0", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "0", sombra_din: "0", textura: "0", filtro: "1", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "latto", time: "Legacy", pagina: "https://csdb.gg/players/latto/", revisado: "05/12/2026",
-        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-NqjKh-9eJXa-ZM9pA-ijCUe-NCmDA",
+        nome: "latto", time: "Legacy", pagina: "https://prosettings.net/players/latto/",
+        dpi: 800, sens: 1.25, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSOrscXLqUUwGpNt8p2NpxC2CoNqWXcRQwB8vhESkpATyF",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "2", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "xertioN", time: "MOUZ", pagina: "https://csdb.gg/players/xertion/", revisado: "13/12/2026",
-        dpi: 400, sens: 2.0, zoom: "1", largura: 1920, altura: 1080, fps_max: 500,
-        mira: "CSGO-YM3TK-ZRY9b-VhAvk-qsONh-TsKjC",
+        nome: "xertioN", time: "MOUZ", pagina: "https://prosettings.net/players/xertion/",
+        dpi: 400, sens: 2.0, zoom: "1", largura: 1920, altura: 1080, barras: false, fps_max: 500,
+        mira: "CSyDhevm3i5QSoSziNEe9qPSRWfuSJNHijwO7XwhfhuKUU",
         visao: ["68", "2.5", "0", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "1", particula: "0", oclusao: "3", hdr: "-1" },
     },
     Pro {
-        nome: "dem0n", time: "FUT", pagina: "https://csdb.gg/players/dem0n/", revisado: "15/12/2026",
-        dpi: 800, sens: 0.75, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-kcrYs-2FkMx-6Y9Ks-xuCFZ-o2OtQ",
+        nome: "dem0n", time: "FUT", pagina: "https://prosettings.net/players/dem0n/",
+        dpi: 800, sens: 0.75, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSM9yeif5somwBWXz5xPknj5SjSSH6vKEODqo6d4eWmv9A",
         visao: ["68", "2", "2", "-1.5"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "makazze", time: "Natus Vincere", pagina: "https://csdb.gg/players/makazze/", revisado: "13/12/2026",
-        dpi: 800, sens: 1.28, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-M5475-f4w97-yGKTU-riOyu-YeCcO",
+        nome: "makazze", time: "Natus Vincere", pagina: "https://prosettings.net/players/makazze/",
+        dpi: 800, sens: 1.28, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSvtbXDE8Mp5Ek6ByGKZEQXn9e6KTinTnqCKOiMztS724T",
         visao: ["68", "2.5", "-2", "-1.5"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "iM", time: "Natus Vincere", pagina: "https://csdb.gg/players/im/", revisado: "13/12/2026",
-        dpi: 400, sens: 2.3, zoom: "0.98", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-rsDHb-QDmGE-VikD2-dApWC-kJCEB",
+        nome: "iM", time: "Natus Vincere", pagina: "https://prosettings.net/players/im/",
+        dpi: 400, sens: 2.3, zoom: "0.98", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CSMtHicLQD56yYJJcoQVZMkHKJzBEFPOGqk2ZEvtnRhjyE",
         visao: ["60", "0", "0", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "3", shader: "0", particula: "0", oclusao: "0", hdr: "-1" },
     },
     Pro {
-        nome: "mezii", time: "Vitality", pagina: "https://csdb.gg/players/mezii/", revisado: "15/12/2026",
-        dpi: 400, sens: 1.9, zoom: "1", largura: 1280, altura: 960, fps_max: 0,
-        mira: "CSGO-39YYV-RFmuF-QpcOt-2zQFu-J9T8N",
+        nome: "mezii", time: "Vitality", pagina: "https://prosettings.net/players/mezii/",
+        dpi: 400, sens: 1.9, zoom: "1", largura: 1280, altura: 960, barras: false, fps_max: 0,
+        mira: "CS3RTbhMkh3ozdNePPpfcsApbWLnyrVy8993x8q5FK6DHE",
         visao: ["68", "2.5", "2", "-2"],
         video: V { msaa: "4", cmaa: "0", sombra: "2", sombra_din: "1", textura: "2", filtro: "3", shader: "0", particula: "0", oclusao: "2", hdr: "-1" },
     },
     Pro {
-        nome: "zont1x", time: "Spirit", pagina: "https://csdb.gg/players/zont1x/", revisado: "11/12/2026",
-        dpi: 800, sens: 1.05, zoom: "1", largura: 1024, altura: 768, fps_max: 0,
-        mira: "CSGO-pKvPO-X3SUS-DvcmO-zOZTS-Rx6KQ",
+        nome: "zont1x", time: "Spirit", pagina: "https://prosettings.net/players/zont1x/",
+        dpi: 800, sens: 1.05, zoom: "1", largura: 1024, altura: 768, barras: false, fps_max: 0,
+        mira: "CSjUSNNAY5RBt2uVjLwEDEBz9ZBtWnA8Of6HWRuZpSjtxH",
         visao: ["68", "2.5", "2", "-2"],
         video: V { msaa: "8", cmaa: "0", sombra: "2", sombra_din: "1", textura: "0", filtro: "0", shader: "0", particula: "0", oclusao: "0", hdr: "3" },
     },
@@ -318,40 +322,72 @@ const CHAVES_VIDEO: [&str; 15] = [
 ];
 const CHAVES_JOGADOR: [&str; 6] = ["sensitivity", "zoom_sensitivity_ratio", "viewmodel_fov", "viewmodel_offset_x", "viewmodel_offset_y", "viewmodel_offset_z"];
 
-/// A config da pessoa, guardada antes da primeira troca. Uma por conta da Steam: devolver a de
-/// uma conta na outra apagaria a config dela.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Minha {
-    pub em_uso: String,
-    jogador: Vec<(String, String)>,
-    video: Vec<(String, String)>,
-}
+type Valores = Vec<(String, String)>;
 
-/// Nome usado antes de separar por conta
-const ARQ: &str = "minha-config.json";
+/// A config da pessoa, guardada ao copiar a de um pro. Uma por conta da Steam: devolver a de uma
+/// conta na outra apagaria a config dela.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Minha {
+    em_uso: String,
+    jogador: Valores,
+    video: Valores,
+    /// O que o tab deixou nos arquivos. O que estiver diferente disso, a pessoa mudou depois.
+    /// Vazio em arquivos de versões antigas: tudo que está no jogo conta como da pessoa.
+    posto_jogador: Valores,
+    posto_video: Valores,
+}
 
 fn arquivo(j: &Jogo) -> String {
     let conta = j.conta.as_ref().and_then(|c| c.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     format!("minha-config-{conta}.json")
 }
 
-impl Minha {
-    pub fn abrir(j: &Jogo) -> Option<Minha> {
-        let (de, para) = (win::pasta_dados().join(ARQ), win::pasta_dados().join(arquivo(j)));
-        if !para.exists() { let _ = std::fs::rename(de, &para); }
-        win::ler_json(&arquivo(j))
-    }
+fn chaves_da_mira() -> Vec<&'static str> {
+    Mira::de_variaveis(|_| Some("0".into())).map(|m| m.variaveis()).unwrap_or_default().iter().map(|m| m.0).collect()
 }
 
-/// Quem muda o vídeo por fora daqui avisa, para "voltar para a minha" não trazer valor velho.
-pub fn acompanhar(j: &Jogo, trocas: &[(String, String, String)]) {
-    let Some(mut m) = Minha::abrir(j) else { return };
-    for (k, antes, novo) in trocas {
-        if let Some(x) = m.video.iter_mut().find(|x| x.0 == *k && x.1 == *antes) {
-            x.1 = novo.clone();
-        }
+fn valores(c: &Chaves, ks: &[&str]) -> Valores {
+    ks.iter().filter_map(|k| Some((k.to_string(), c.valor(k)?.to_string()))).collect()
+}
+
+fn atuais(a: &Arquivos) -> (Valores, Valores) {
+    let do_jogador: Vec<_> = chaves_da_mira().into_iter().chain(CHAVES_JOGADOR).collect();
+    (valores(&a.jogador, &do_jogador), valores(&a.video, &CHAVES_VIDEO))
+}
+
+/// Chaves que a pessoa mudou depois do tab. A mira anda junta: os valores dela só fazem sentido
+/// em conjunto, e o mesmo vale para a resolução.
+fn mudou<'a>(agora: &'a Valores, posto: &Valores) -> Vec<&'a (String, String)> {
+    let grupo = |k: &str| if k.starts_with("cl_crosshair") { "mira".to_string() } else if k.starts_with("defaultres") || k == "aspectratiomode" { "tela".into() } else { k.to_string() };
+    let grupos: Vec<_> = agora.iter().filter(|x| !posto.contains(x)).map(|x| grupo(&x.0)).collect();
+    agora.iter().filter(|x| grupos.contains(&grupo(&x.0))).collect()
+}
+
+impl Minha {
+    fn ler(j: &Jogo) -> Option<Minha> {
+        win::ler_json(&arquivo(j))
     }
-    let _ = win::gravar_json(&arquivo(j), &m);
+
+    /// Junta o que a pessoa mudou no jogo, ou no próprio tab, desde a última troca.
+    fn em_dia(mut self, a: &Arquivos) -> Minha {
+        let (j, v) = atuais(a);
+        for (guardado, agora, posto) in [(&mut self.jogador, &j, &self.posto_jogador), (&mut self.video, &v, &self.posto_video)] {
+            for (k, x) in mudou(agora, posto) {
+                if let Some(g) = guardado.iter_mut().find(|g| g.0 == *k) { g.1 = x.clone() }
+            }
+        }
+        self
+    }
+
+    /// De quem é a config em uso. Nada, se não sobrou no jogo nenhum valor copiado.
+    pub fn em_uso(j: &Jogo) -> Option<String> {
+        let (m, a) = (Minha::ler(j)?, abrir(j).ok()?);
+        let agora = atuais(&a);
+        let sobrou = [(&m.jogador, &m.posto_jogador, &agora.0), (&m.video, &m.posto_video, &agora.1)].into_iter()
+            .any(|(minha, posto, agora)| { let meus = mudou(agora, posto); agora.iter().any(|x| !meus.contains(&x) && !minha.contains(x)) });
+        sobrou.then_some(m.em_uso)
+    }
 }
 
 struct Arquivos {
@@ -394,21 +430,16 @@ pub fn mira_atual(j: &Jogo) -> Option<Mira> {
 
 fn trocar(j: &Jogo, nome: &str, jogador: &[(&'static str, String)], video: &[(&'static str, String)]) -> Result<(), String> {
     let mut a = abrir(j)?;
-    let mut minha = Minha::abrir(j).unwrap_or_else(|| {
-        let miras = Mira::de_variaveis(|_| Some("0".into())).map(|m| m.variaveis()).unwrap_or_default();
-        let guarda = |c: &Chaves, ks: Vec<&str>| ks.into_iter().filter_map(|k| Some((k.to_string(), c.valor(k)?.to_string()))).collect();
-        Minha {
-            em_uso: String::new(),
-            jogador: guarda(&a.jogador, miras.iter().map(|m| m.0).chain(CHAVES_JOGADOR).collect()),
-            video: guarda(&a.video, CHAVES_VIDEO.to_vec()),
-        }
-    });
+    // Outra troca por cima: a config da pessoa é a de antes, com o que ela mudou nesse meio-tempo.
+    let (jogador_agora, video_agora) = atuais(&a);
+    let mut minha = Minha::ler(j).map_or_else(|| Minha { jogador: jogador_agora, video: video_agora, ..Default::default() }, |m| m.em_dia(&a));
     // Parte sempre da config da pessoa: trocar de pro não acumula restos do anterior.
     minha.jogador.iter().for_each(|(k, v)| a.jogador.trocar(k, v));
     minha.video.iter().for_each(|(k, v)| a.video.trocar(k, v));
     jogador.iter().for_each(|(k, v)| a.jogador.trocar(k, v));
     video.iter().for_each(|(k, v)| a.video.trocar(k, v));
     minha.em_uso = nome.into();
+    (minha.posto_jogador, minha.posto_video) = atuais(&a);
     win::gravar_json(&arquivo(j), &minha)?;
     a.jogador.salvar(&a.p_jogador)?;
     a.video.salvar(&a.p_video)
@@ -443,10 +474,10 @@ pub fn usar_codigo(j: &Jogo, codigo: &str) -> Result<(), String> {
     trocar(j, "mira colada", &mira::ler(codigo, altura)?.variaveis(), &[])
 }
 
-/// Devolve exatamente o que estava antes da primeira troca.
+/// Devolve o que era da pessoa. O que ela mudou depois da troca fica como está.
 pub fn voltar(j: &Jogo) -> Result<(), String> {
-    let m = Minha::abrir(j).ok_or("Você já está com a sua config.")?;
     let mut a = abrir(j)?;
+    let m = Minha::ler(j).ok_or("Você já está com a sua config.")?.em_dia(&a);
     m.jogador.iter().for_each(|(k, v)| a.jogador.trocar(k, v));
     m.video.iter().for_each(|(k, v)| a.video.trocar(k, v));
     a.jogador.salvar(&a.p_jogador)?;
@@ -464,8 +495,8 @@ mod testes {
         for p in PROS {
             let m = p.mira();
             assert_eq!(m.estilo, if p.nome == "flameZ" { 5 } else { 4 }, "{}", p.nome); // só o flameZ usa o estilo que reage ao tiro
-            assert!(p.pagina.starts_with("https://csdb.gg/players/") && p.edpi() > 300.0 && p.edpi() < 2000.0);
-            assert_eq!(m.altura, p.altura);
+            assert!(p.pagina.starts_with("https://prosettings.net/players/") && p.edpi() > 300.0 && p.edpi() < 2000.0);
+            assert!(p.mira.starts_with("CS") && !p.mira.starts_with("CSGO-") && m.codigo().len() == 46, "{}", p.nome);
         }
     }
 
@@ -524,22 +555,39 @@ mod testes {
         let tudo = Partes { mira: true, sens: true, visao: true, video: true, resolucao: true };
         usar(&j, &PROS[0], tudo, 1600).unwrap();
         let c = Chaves::jogador(&pa).unwrap();
-        assert_eq!((c.valor("sensitivity"), c.valor("cl_crosshaircolor_r"), c.valor("name")), (Some("0.625"), Some("0"), Some("eu")));
+        assert_eq!((c.valor("sensitivity"), c.valor("cl_crosshaircolor_r"), c.valor("name")), (Some("0.625"), Some("255"), Some("eu")));
         assert_eq!(Chaves::video(&pv).unwrap().valor("defaultresheight"), Some("960"));
 
         // Outro pro, só a mira: sensibilidade e vídeo voltam a ser os da pessoa.
         usar(&j, &PROS[1], Partes { mira: true, sens: false, visao: false, video: false, resolucao: false }, 800).unwrap();
         assert_eq!(Chaves::jogador(&pa).unwrap().valor("sensitivity"), Some("1.5"));
         assert_eq!(fs::read_to_string(&pv).unwrap(), v);
-        assert_eq!(Minha::abrir(&j).unwrap().em_uso, "ZywOo");
+        assert_eq!(Minha::em_uso(&j).as_deref(), Some("ZywOo"));
 
         // Outra conta da Steam não enxerga a config guardada desta.
         let outra = Jogo { conta: Some(raiz.join("outra")), ..Default::default() };
-        assert!(Minha::abrir(&outra).is_none() && voltar(&outra).is_err());
+        assert!(Minha::ler(&outra).is_none() && voltar(&outra).is_err());
 
         voltar(&j).unwrap();
         assert_eq!(fs::read_to_string(&pa).unwrap(), a);
-        assert!(Minha::abrir(&j).is_none() && voltar(&j).is_err());
+        assert!(Minha::em_uso(&j).is_none() && voltar(&j).is_err());
+
+        // Com um pro em uso, a pessoa muda a sensibilidade e o vídeo no jogo: são dela agora.
+        let so_mira = Partes { mira: true, sens: false, visao: false, video: false, resolucao: false };
+        let no_jogo = |p: &std::path::Path, k: &str, v: &str| { let mut c = if p == pa { Chaves::jogador(p) } else { Chaves::video(p) }.unwrap(); c.trocar(k, v); fs::write(p, c.texto()).unwrap(); };
+        usar(&j, &PROS[0], so_mira, 800).unwrap();
+        no_jogo(&pa, "sensitivity", "1.35");
+        no_jogo(&pv, "msaa_samples", "4");
+        usar(&j, &PROS[1], so_mira, 800).unwrap();
+        assert_eq!((Chaves::jogador(&pa).unwrap().valor("sensitivity"), Chaves::video(&pv).unwrap().valor("msaa_samples")), (Some("1.35"), Some("4")));
+        assert_eq!(mira_atual(&j).unwrap(), PROS[1].mira());
+
+        // Trocou a própria mira no jogo: não está mais com a do pro, e voltar não mexe nela.
+        no_jogo(&pa, "cl_crosshaircolor_r", "7");
+        assert!(Minha::em_uso(&j).is_none());
+        voltar(&j).unwrap();
+        let c = Chaves::jogador(&pa).unwrap();
+        assert_eq!((c.valor("cl_crosshaircolor_r"), c.valor("cl_crosshair_length"), c.valor("sensitivity")), (Some("7"), Some("2"), Some("1.35")));
         let _ = fs::remove_dir_all(raiz);
     }
 }

@@ -336,6 +336,11 @@ impl Chaves {
         Some(&self.bruto[self.faixa(chave)?])
     }
 
+    #[cfg(test)]
+    pub fn texto(&self) -> &str {
+        &self.bruto
+    }
+
     pub fn valores(&self, chaves: &[&str]) -> Option<String> {
         Some(chaves.iter().map(|c| self.valor(c)).collect::<Option<Vec<_>>>()?.join(","))
     }

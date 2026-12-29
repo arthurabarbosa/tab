@@ -70,7 +70,7 @@ component LinhaPro inherits Rectangle {
             Dado { nome: "Limite de FPS"; valor: p.fps; }
             Dado { nome: "Arma na tela"; valor: p.visao; }
             HorizontalLayout { padding-top: 6px; Text { text: p.video; font-size: 13px; color: Tema.apoio; wrap: word-wrap; } }
-            HorizontalLayout { padding-top: 8px; alignment: start; fonte := TouchArea { mouse-cursor: pointer; clicked => { Ponte.abrir-link(p.pagina); } Nota { text: "csdb.gg, " + p.revisado; color: fonte.has-hover ? Tema.texto : Tema.apoio; } } }
+            HorizontalLayout { padding-top: 8px; alignment: start; fonte := TouchArea { mouse-cursor: pointer; clicked => { Ponte.abrir-link(p.pagina); } Nota { text: "prosettings.net, " + p.revisado; color: fonte.has-hover ? Tema.texto : Tema.apoio; } } }
             HorizontalLayout {
                 spacing: 8px; padding-top: 12px; alignment: start;
                 Botao { texto: "Ver nos mapas"; clicado => { Ponte.mv-por-fonte(root.i + 1); Ponte.pagina = 4; } }
@@ -80,7 +80,7 @@ component LinhaPro inherits Rectangle {
         VerticalLayout {
             width: 296px; alignment: start;
             HorizontalLayout { height: 30px; alignment: start; spacing: 9px; Text { text: "O que copiar"; font-size: 15px; font-weight: 700; color: Tema.texto; vertical-alignment: center; } VerticalLayout { alignment: center; Ajuda { texto: "Sua config é guardada antes da primeira troca. Dá para voltar quando quiser."; } } }
-            Parte { id: "mira"; nome: "Mira"; dica: "Convertida para o sistema novo do CS2."; ligada: Ponte.pro-mira; }
+            Parte { id: "mira"; nome: "Mira"; dica: "O mesmo código que o jogador usa."; ligada: Ponte.pro-mira; }
             Parte { id: "visao"; nome: "Posição da arma"; dica: "Campo de visão e deslocamento."; ligada: Ponte.pro-visao; }
             Parte { id: "sens"; nome: "Sensibilidade"; dica: Ponte.sens-convertida == "" ? "Escreva o seu DPI no alto da lista." : "Fica em " + Ponte.sens-convertida + " no seu DPI."; ligada: Ponte.pro-sens; }
             Parte { id: "video"; nome: "Qualidade do vídeo"; dica: "Pros jogam em PC topo de linha: pode baixar seu FPS."; ligada: Ponte.pro-video; }

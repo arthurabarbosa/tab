@@ -227,8 +227,7 @@ impl Estado {
         let ui = self.ui();
         let p = ui.global::<Ponte>();
         let c = self.cfg.lock().unwrap();
-        let minha = self.jogo.as_ref().and_then(Minha::abrir);
-        let em_uso = minha.as_ref().map_or("", |m| m.em_uso.as_str());
+        let em_uso = self.jogo.as_ref().and_then(Minha::em_uso).unwrap_or_default();
         p.set_pros(trocar(p.get_pros(), PROS.iter().map(|x| {
             let v = x.video();
             let escolha = |chaves: &[&str]| {
@@ -238,9 +237,9 @@ impl Estado {
             };
             let video = [&["msaa_samples", "r_csgo_cmaa_enable"][..], &["videocfg_shadow_quality"], &["videocfg_texture_detail"], &["shaderquality"], &["videocfg_particle_detail"], &["videocfg_ao_detail"]];
             ItemPro {
-                nome: x.nome.into(), time: x.time.into(), revisado: x.revisado.into(), pagina: x.pagina.into(),
+                nome: x.nome.into(), time: x.time.into(), revisado: pros::LIDO.into(), pagina: x.pagina.into(),
                 dpi: x.dpi.to_string().into(), edpi: format!("{:.0}", x.edpi()).into(), sens: virgula(x.sens).into(), zoom: x.zoom.replace('.', ",").into(),
-                tela: format!("{}×{}", x.largura, x.altura).into(), formato: match x.formato() { "4:3" => "4:3 esticado", "5:4" => "5:4 esticado", "16:10" => "16:10", _ => "16:9" }.into(),
+                tela: format!("{}×{}", x.largura, x.altura).into(), formato: match x.formato() { _ if x.barras => "4:3 com barras", "4:3" => "4:3 esticado", "5:4" => "5:4 esticado", "16:10" => "16:10", _ => "16:9" }.into(),
                 fps: if x.fps_max == 0 { "sem limite".into() } else { x.fps_max.to_string() }.into(),
                 video: video.iter().filter_map(|c| escolha(c)).collect::<Vec<_>>().join(", ").into(),
                 visao: format!("{} · {} {} {}", x.visao[0], x.visao[1], x.visao[2], x.visao[3]).replace('.', ",").replace('-', "−").into(),
@@ -1255,15 +1254,9 @@ pub fn montar(ui: &App, cfg: Arc<Mutex<Config>>, ordens: Sender<Ordem>, jogo: Op
         if !liberado(&e) { return }
         match e.video.as_ref().map(|v| v.salvar(&arq)) {
             Some(Ok(())) => {
-                if let (Some(de), Some(para)) = (&e.video_salvo, &e.video) {
-                    let trocas: Vec<_> = cs2::OPCOES.iter().flat_map(|o| o.chaves).filter_map(|k| {
-                        let (a, b) = (de.valor(k)?, para.valor(k)?);
-                        (a != b).then(|| (k.to_string(), a.to_string(), b.to_string()))
-                    }).collect();
-                    if let Some(j) = &e.jogo { pros::acompanhar(j, &trocas) }
-                }
                 e.video_salvo = e.video.clone();
                 e.mostrar_video();
+                e.mostrar_pros();
                 e.mostrar_placar();
                 e.recado("Vídeo salvo. O arquivo anterior está em backups, na pasta de dados.", false);
             }
