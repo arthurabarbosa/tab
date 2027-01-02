@@ -82,6 +82,68 @@ Mesmo assim, a decisão é do anticheat. Não me responsabilizo por nada: use po
 - **Demos:** a FACEIT só libera download direto para apps aprovados. O tab abre a página, espera o arquivo chegar em Downloads e extrai para a pasta do CS2.
 - **Dados:** ficam em `%APPDATA%\tab`, com a chave da FACEIT criptografada.
 
+## Arquitetura
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/arquitetura-claro.png">
+    <img src="docs/arquitetura-escuro.png" alt="Diagrama do tab: as telas em Slint falam com o tela.rs, que usa os módulos de jogo, otimização, vídeo e pros, mira e FACEIT. Eles acessam o Windows, os arquivos do CS2 e a internet.">
+  </picture>
+</p>
+
+```text
+tab/
+├── src/
+│   ├── main.rs             # Abre a janela e o fio que espera o jogo
+│   ├── tela.rs             # Liga as telas aos módulos
+│   ├── tela/previa.rs      # Aba Mira: prévia e editor
+│   ├── config.rs           # Preferências de quem usa
+│   │
+│   ├── ajustes.rs          # Os 32 ajustes do Windows, com desfazer
+│   ├── perfis.rs           # Essencial, Equilibrado e Desempenho
+│   ├── energia.rs          # Planos de energia
+│   ├── placar.rs           # O que segura o FPS e o tab não muda sozinho
+│   ├── sistema.rs          # Peças do PC
+│   │
+│   ├── motor.rs            # Espera o CS2 abrir e fechar
+│   ├── sessao.rs           # O que muda durante o jogo e volta depois
+│   ├── medidor.rs          # FPS que o CS2 escreve no console
+│   │
+│   ├── cs2.rs              # Vídeo, inicialização e cfg do CS2
+│   ├── pros.rs             # Configs dos pros e a troca com a sua
+│   ├── mira.rs             # Códigos de mira
+│   ├── editor.rs           # Controles de mira, HUD e arma
+│   ├── visor.rs            # Como a mira aparece em cada resolução
+│   ├── quadro.rs           # Monta a imagem da prévia
+│   ├── vpk.rs              # Lê as imagens do CS2 instalado
+│   │
+│   ├── faceit.rs           # API da FACEIT
+│   ├── analise.rs          # O que as partidas dizem e o que treinar
+│   ├── partida.rs          # Resumo de uma partida
+│   ├── sala.rs             # Jogadores da partida e MVP
+│   ├── treino.rs           # Acompanha o ponto em treino
+│   ├── demo.rs             # Baixa e extrai a demo
+│   ├── contas.rs           # Cards dos pros
+│   │
+│   ├── win.rs              # Acesso ao Windows
+│   ├── rede.rs             # Pedidos HTTPS
+│   ├── anticheat.rs        # Testes que barram código parecido com cheat
+│   └── captura.rs          # Desenha as telas em PNG (só desenvolvimento)
+├── ui/
+│   ├── app.slint           # Janela e navegação
+│   ├── inicio.slint        # Início
+│   ├── paginas.slint       # Otimização, Vídeo e Opções
+│   ├── pros.slint          # Pros
+│   ├── mira.slint          # Mira
+│   ├── faceit.slint        # FACEIT
+│   ├── pecas.slint         # Botões, cards e outras peças
+│   ├── tema.slint          # Cores e animações
+│   ├── dados.slint         # Dados trocados com o Rust
+│   └── fontes/             # Onest
+├── docs/                   # Imagens deste README
+└── build.rs                # Compila a interface e inclui o ícone
+```
+
 ## Como compilar
 
 Instale o [Rust](https://rustup.rs/) e escolha a toolchain GNU:
